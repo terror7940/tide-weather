@@ -56,8 +56,8 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .port-chip{flex:0 0 auto;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;}
 .port-chip.active{background:#fff;color:#0b4f8a;border-color:#fff;font-weight:800;}
 
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface);padding:4px;border-radius:14px;border:1px solid var(--line);margin-bottom:12px;box-shadow:var(--shadow);}
-.tab-btn{border:none;background:transparent;color:var(--muted);font-size:11.5px;font-weight:700;padding:9px 3px;border-radius:10px;cursor:pointer;white-space:nowrap;}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:var(--surface);padding:4px;border-radius:14px;border:1px solid var(--line);margin-bottom:12px;box-shadow:var(--shadow);}
+.tab-btn{border:none;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:8px 2px;border-radius:10px;cursor:pointer;white-space:nowrap;}
 .tab-btn.active{background:var(--accent);color:#fff;}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:15px;margin-bottom:12px;box-shadow:var(--shadow);}
@@ -170,6 +170,18 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .wk-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
 .wk-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:11.5px;font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer;text-decoration:none;}
 .wk-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+.bt-form{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0;}
+.bt-input{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:9px;padding:8px 10px;font-size:12.5px;outline:none;}
+.bt-input.full{grid-column:1 / -1;}
+.bt-timer-box{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--accent-soft);border:1px solid var(--line);border-radius:11px;padding:9px 11px;margin:10px 0;flex-wrap:wrap;}
+.bt-timer-txt{font-size:12px;font-weight:700;color:var(--ink);}
+.bt-watch-card{border:1px solid var(--line);background:var(--surface2);border-radius:11px;padding:10px 11px;margin-top:8px;}
+.bt-watch-top{display:flex;justify-content:space-between;align-items:center;gap:6px;}
+.bt-watch-title{font-size:13.5px;font-weight:800;color:var(--ink);}
+.bt-del{border:none;background:transparent;color:var(--muted);font-size:15px;cursor:pointer;padding:2px 6px;}
+.bt-links{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;}
+.bt-eco-badge{display:inline-block;font-size:10.5px;font-weight:800;color:#2b8a3e;background:#ebfbee;border:1px solid #b2f2bb;border-radius:999px;padding:2px 8px;}
+@media (prefers-color-scheme:dark){.bt-eco-badge{background:#122b1a;border-color:#2b5c3a;color:#8ce99a;}}
 </style>
 </head>
 <body>
@@ -198,10 +210,11 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
   </header>
 
   <nav class="tabs" role="tablist">
-    <button class="tab-btn active" data-tab="now">🌊 날씨·물때</button>
-    <button class="tab-btn" data-tab="walk">🚶 워킹포인트</button>
-    <button class="tab-btn" data-tab="cal">📅 물때달력</button>
-    <button class="tab-btn" data-tab="ban">🚫 금지구역</button>
+    <button class="tab-btn active" data-tab="now">🌊 날씨</button>
+    <button class="tab-btn" data-tab="walk">🚶 워킹</button>
+    <button class="tab-btn" data-tab="boat">🚢 선상</button>
+    <button class="tab-btn" data-tab="cal">📅 달력</button>
+    <button class="tab-btn" data-tab="ban">🚫 금지</button>
   </nav>
 
   <!-- TAB 1: NOW -->
@@ -334,7 +347,49 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
     </div>
   </section>
 
-  <!-- TAB 3: CALENDAR -->
+  <!-- TAB 3: BOAT RESERVATION (SUNSANG24 / ABOUTFISHING) -->
+  <section id="tabBoat" class="hide">
+    <div class="card">
+      <div class="card-title">
+        <span>🚢 선상24 · 어바웃피싱 빈자리</span>
+        <span class="bt-eco-badge">🔋 초절전</span>
+      </div>
+      <div class="disclaimer" style="margin-top:0;">앱이 <strong>화면에 켜져 있을 때만 2분 간격</strong>으로 알림 타이머가 돌아가고, 다른 앱으로 가거나 화면을 끄면 <strong>즉시 자동 일시정지</strong>돼 배터리를 쓰지 않아요.</div>
+
+      <div class="bt-timer-box">
+        <div class="bt-timer-txt" id="btTimerTxt">⏸️ 2분 확인 타이머 정지됨</div>
+        <button class="wk-btn primary" id="btTimerBtn">▶ 2분 타이머 시작</button>
+      </div>
+
+      <div class="bt-links" style="margin-bottom:10px;">
+        <a class="wk-btn primary" style="text-align:center;" href="https://www.sunsang24.com/" target="_blank" rel="noopener">⚓ 선상24 열기</a>
+        <a class="wk-btn primary" style="text-align:center;" href="https://www.aboutfishing.kr/" target="_blank" rel="noopener">🎣 어바웃피싱 열기</a>
+        <a class="wk-btn" style="text-align:center;" href="https://booking.aboutfishing.kr/" target="_blank" rel="noopener">📋 어바웃피싱 예약</a>
+        <a class="wk-btn" style="text-align:center;" href="https://www.aboutfishing.kr/map" target="_blank" rel="noopener">🗺 실시간 낚시지도</a>
+      </div>
+
+      <div class="card-title" style="margin-top:12px;">
+        <span>관심 선박·출조 저장 목록</span>
+        <span class="card-note" id="btCount">0건</span>
+      </div>
+      <div class="bt-form">
+        <input class="bt-input full" id="btQuery" type="text" placeholder="선박명 / 항구 / 어종 (예: 오천항 쭈꾸미, 뉴코리아호)">
+        <input class="bt-input" id="btDate" type="date">
+        <input class="bt-input" id="btPeople" type="number" min="1" max="20" value="1" placeholder="인원">
+        <select class="bt-input" id="btSite">
+          <option value="both">선상24 + 어바웃피싱</option>
+          <option value="sunsang24">선상24만</option>
+          <option value="aboutfishing">어바웃피싱만</option>
+        </select>
+        <button class="wk-btn primary" id="btAddBtn">+ 목록에 추가</button>
+      </div>
+      <div id="btList"></div>
+
+      <div class="disclaimer">※ 웹앱 보안 정책상 외부 예약 사이트의 로그인·빈자리를 자동 조회하거나 자동 결제할 수는 없어요. 대신 앱이 켜져 있을 때 <strong>2분 간격으로 원터치 확인 알림</strong>을 띄워 드려요. 특정 배의 빈자리를 화면을 꺼 둔 채로도 찾고 싶으시면 피클 채팅에 <strong>배 이름·날짜</strong>만 알려 주세요!</div>
+    </div>
+  </section>
+
+  <!-- TAB 4: CALENDAR -->
   <section id="tabCal" class="hide">
     <div class="card">
       <div class="cal-head">
@@ -708,6 +763,97 @@ function buildTackleHtml(sp, curRegion) {
   return `<div class="sp-tackle"><div class="sp-tackle-head"><span>🎣 지역별 필요 채비</span><span>${map[curRegion] ? curRegion + " 기준 우선 표시" : "해역별 비교"}</span></div>${rows}</div>`;
 }
 
+// ── Boat reservation watchlist + eco 2-min foreground-only timer ──
+let btWatches = [];
+try { btWatches = JSON.parse(localStorage.getItem("tw_boat_watches") || "[]") || []; } catch { btWatches = []; }
+let btTimerRunning = false;
+let btTimerId = null;
+let btSecLeft = 120;
+
+function saveBtWatches() {
+  try { localStorage.setItem("tw_boat_watches", JSON.stringify(btWatches)); } catch {}
+}
+
+function renderBtWatches() {
+  const el = $("btList");
+  if (!el) return;
+  $("btCount").textContent = `${btWatches.length}건`;
+  if (!btWatches.length) {
+    el.innerHTML = `<div class="disclaimer" style="text-align:center;padding:10px 0;">자주 확인하는 배·항구·어종을 위에 추가해 두세요.</div>`;
+    return;
+  }
+  el.innerHTML = btWatches.map((w, idx) => {
+    const siteLbl = w.site === "sunsang24" ? "선상24" : (w.site === "aboutfishing" ? "어바웃피싱" : "선상24·어바웃피싱");
+    const links = [];
+    if (w.site !== "aboutfishing") links.push(`<a class="wk-btn" style="text-align:center;" href="https://www.sunsang24.com/" target="_blank" rel="noopener">⚓ 선상24</a>`);
+    if (w.site !== "sunsang24") links.push(`<a class="wk-btn" style="text-align:center;" href="https://booking.aboutfishing.kr/" target="_blank" rel="noopener">🎣 어바웃피싱</a>`);
+    return `<div class="bt-watch-card">
+      <div class="bt-watch-top">
+        <div class="bt-watch-title">${w.query}</div>
+        <button class="bt-del" data-bt-del="${idx}" aria-label="삭제">×</button>
+      </div>
+      <div class="wk-badges">
+        <span class="wk-badge">${siteLbl}</span>
+        ${w.date ? `<span class="wk-badge">📅 ${w.date}</span>` : ""}
+        <span class="wk-badge">👤 ${w.people || 1}명</span>
+      </div>
+      <div class="bt-links">${links.join("")}</div>
+    </div>`;
+  }).join("");
+  el.querySelectorAll("[data-bt-del]").forEach(b => {
+    b.onclick = () => {
+      btWatches.splice(Number(b.dataset.btDel), 1);
+      saveBtWatches();
+      renderBtWatches();
+    };
+  });
+}
+
+function updateBtTimerUI(pausedByHidden) {
+  const txt = $("btTimerTxt"), btn = $("btTimerBtn");
+  if (!txt || !btn) return;
+  if (!btTimerRunning) {
+    txt.textContent = "⏸️ 2분 확인 타이머 정지됨";
+    btn.textContent = "▶ 2분 타이머 시작";
+    return;
+  }
+  const mm = String(Math.floor(btSecLeft / 60)).padStart(2, "0");
+  const ss = String(btSecLeft % 60).padStart(2, "0");
+  txt.textContent = pausedByHidden ? "🔋 백그라운드 자동 일시정지됨" : `⏱ 다음 빈자리 확인까지 ${mm}:${ss}`;
+  btn.textContent = "■ 정지";
+}
+
+function startBtInterval() {
+  if (btTimerId) return;
+  btTimerId = setInterval(() => {
+    if (document.hidden) { updateBtTimerUI(true); return; }
+    btSecLeft--;
+    if (btSecLeft <= 0) {
+      btSecLeft = 120;
+      const t = $("btTimerTxt");
+      if (t) t.textContent = "🔔 지금 빈자리를 확인해 보세요! (다음 02:00)";
+      try { if (navigator.vibrate) navigator.vibrate([120, 80, 120]); } catch {}
+      return;
+    }
+    updateBtTimerUI(false);
+  }, 1000);
+}
+
+function stopBtInterval() {
+  if (btTimerId) { clearInterval(btTimerId); btTimerId = null; }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!btTimerRunning) return;
+  if (document.hidden) {
+    stopBtInterval();
+    updateBtTimerUI(true);
+  } else {
+    startBtInterval();
+    updateBtTimerUI(false);
+  }
+});
+
 const WALK_POINTS = [
   // 서해 (9)
   {id:"wk_yj_man",name:"영종도 마시안·거잠포 해안",region:"서해",city:"인천 중구",type:"석축·선착장",lat:37.419,lon:126.404,species:["우럭","망둥어","놀래미","숭어"],tide:"들물~초날물 유리 · 간조 시 갯벌 드러남",facility:"주차·화장실·편의점 인접",safe:"갯벌 진입 시 들물 고립 주의"},
@@ -829,6 +975,7 @@ function renderWalkPoints() {
       document.querySelectorAll(".tab-btn").forEach(x => x.classList.toggle("active", x.dataset.tab === "now"));
       $("tabNow").classList.remove("hide");
       $("tabWalk").classList.add("hide");
+      $("tabBoat").classList.add("hide");
       $("tabCal").classList.add("hide");
       $("tabBan").classList.add("hide");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1373,9 +1520,11 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     const t = btn.dataset.tab;
     $("tabNow").classList.toggle("hide", t !== "now");
     $("tabWalk").classList.toggle("hide", t !== "walk");
+    $("tabBoat").classList.toggle("hide", t !== "boat");
     $("tabCal").classList.toggle("hide", t !== "cal");
     $("tabBan").classList.toggle("hide", t !== "ban");
     if (t === "walk") { renderWalkFilters(); renderWalkPoints(); }
+    if (t === "boat") { renderBtWatches(); updateBtTimerUI(document.hidden); }
   };
 });
 
@@ -1467,6 +1616,32 @@ $("wkGeoBtn").onclick = () => {
     { enableHighAccuracy: false, timeout: 8000 }
   );
 };
+$("btAddBtn").onclick = () => {
+  const q = $("btQuery").value.trim();
+  if (!q) { $("btQuery").focus(); return; }
+  btWatches.unshift({
+    query: q,
+    date: $("btDate").value || "",
+    people: Math.max(1, Number($("btPeople").value || 1)),
+    site: $("btSite").value || "both"
+  });
+  $("btQuery").value = "";
+  saveBtWatches();
+  renderBtWatches();
+};
+$("btTimerBtn").onclick = () => {
+  btTimerRunning = !btTimerRunning;
+  if (btTimerRunning) {
+    btSecLeft = 120;
+    startBtInterval();
+    updateBtTimerUI(false);
+  } else {
+    stopBtInterval();
+    updateBtTimerUI(false);
+  }
+};
+renderBtWatches();
+updateBtTimerUI(false);
 renderWalkFilters();
 renderWalkPoints();
 renderQuickPorts();
