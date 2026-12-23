@@ -719,6 +719,13 @@ const SPECIES_DATA = [
   {id:"maljwichi",emoji:"🐟",name:"말쥐치",sub:"쥐치",kw:"말쥐치 쥐치 방파제 선상",regions:["남해","동해","제주","서해"],temp:[14,23],bestTemp:[16,21],cur:[20,70],seasons:[8,9,10,11,12],peak:[9,10,11],minSize:"18cm",ban:{start:"05-01",end:"07-31",label:"5.1~7.31"},tip:"5~7월 금어기 · 가을 방파제 손님고기"}
 ];
 
+const SIGNATURE_SPECIES = {
+  "서해": ["urock", "gwangeo", "jukkumi", "gapojing", "gamseong", "chamdom", "nongeo", "noraemi", "dodari", "mineo"],
+  "남해": ["gamseong", "bollak", "muni", "chamdom", "galchi", "urock", "benge", "doldom", "chammuneo", "jukkumi"],
+  "동해": ["bollak", "gajami", "bangeo", "imyeonsu", "hakkkong", "urock", "gamseong", "salojing", "daemuneo", "daegu"],
+  "제주": ["benge", "muni", "hanchi", "bangeo", "galchi", "chamdom", "doldom", "busiri", "okdom", "bollak"]
+};
+
 let speciesMode = "region";
 let hideBannedSpecies = false;
 let speciesQuery = "";
@@ -849,34 +856,49 @@ function renderSpeciesPanel() {
   const ctx = lastWxCtx || { ws: null, wg: null, wh: null, sst: null, daily: [] };
   const q = speciesQuery.trim().toLowerCase();
 
+  const curRegion = port.region || "서해";
+  const sigOrder = SIGNATURE_SPECIES[curRegion] || [];
+
   let items = SPECIES_DATA
     .filter(sp => {
       if (q) {
         const hay = `${sp.name} ${sp.sub || ""} ${sp.kw || ""} ${(sp.regions || []).join(" ")}`.toLowerCase();
         return hay.includes(q);
       }
-      return speciesMode === "all" || sp.regions.includes(port.region || "서해");
+      return speciesMode === "all" || sp.regions.includes(curRegion);
     })
-    .map(sp => ({ sp, ev: evalSpeciesForDay(sp, today, port, ctx) }))
+    .map(sp => ({ sp, ev: evalSpeciesForDay(sp, today, port, ctx), sigIdx: sigOrder.indexOf(sp.id) }))
     .filter(x => !hideBannedSpecies || x.ev.grade !== "금어기")
     .sort((a, b) => {
       if (a.ev.grade === "금어기" && b.ev.grade !== "금어기") return 1;
       if (b.ev.grade === "금어기" && a.ev.grade !== "금어기") return -1;
+      if (!q && speciesMode === "region") {
+        const aSig = a.sigIdx >= 0 ? a.sigIdx : 999;
+        const bSig = b.sigIdx >= 0 ? b.sigIdx : 999;
+        if (aSig < 5 && bSig >= 5) return -1;
+        if (bSig < 5 && aSig >= 5) return 1;
+        if (aSig < 5 && bSig < 5) return b.ev.score - a.ev.score || aSig - bSig;
+      }
       return b.ev.score - a.ev.score;
     });
 
-  $("spNote").textContent = `${q ? "검색 " + items.length + "종" : (port.region || "해역") + " · " + items.length + "종"} · ${ctx.sst != null ? "수온 " + ctx.sst.toFixed(1) + "°" : "물때·시즌 기준"}`;
+  $("spNote").textContent = q
+    ? `검색 ${items.length}종`
+    : (speciesMode === "region"
+      ? `${curRegion} 대표 TOP 5 · ${ctx.sst != null ? "수온 " + ctx.sst.toFixed(1) + "°" : "물때·시즌 기준"}`
+      : `전체 ${items.length}종 · ${ctx.sst != null ? "수온 " + ctx.sst.toFixed(1) + "°" : "물때·시즌 기준"}`);
   $("spModeRegion").classList.toggle("active", !q && speciesMode === "region");
+  $("spModeRegion").textContent = `${curRegion} 대표`;
   $("spModeAll").classList.toggle("active", !q && speciesMode === "all");
   $("spModeAll").textContent = `전체 ${SPECIES_DATA.length}어종`;
   $("spHideBan").classList.toggle("active", hideBannedSpecies);
 
-  const visibleLimit = (q || speciesShowAll) ? items.length : 10;
+  const visibleLimit = (q || speciesShowAll) ? items.length : 5;
   const shown = items.slice(0, visibleLimit);
   if (moreBtn) {
-    if (!q && items.length > 10) {
+    if (!q && items.length > 5) {
       moreBtn.classList.remove("hide");
-      moreBtn.textContent = speciesShowAll ? "접기 (상위 10종만 보기)" : `나머지 ${items.length - 10}개 어종 더 보기 (총 ${items.length}종)`;
+      moreBtn.textContent = speciesShowAll ? "접기 (대표 5종만 보기)" : `나머지 ${items.length - 5}개 어종 더 보기 (총 ${items.length}종)`;
     } else {
       moreBtn.classList.add("hide");
     }
