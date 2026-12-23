@@ -56,8 +56,8 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .port-chip{flex:0 0 auto;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;}
 .port-chip.active{background:#fff;color:#0b4f8a;border-color:#fff;font-weight:800;}
 
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--surface);padding:5px;border-radius:14px;border:1px solid var(--line);margin-bottom:12px;box-shadow:var(--shadow);}
-.tab-btn{border:none;background:transparent;color:var(--muted);font-size:13px;font-weight:700;padding:10px 6px;border-radius:10px;cursor:pointer;}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface);padding:4px;border-radius:14px;border:1px solid var(--line);margin-bottom:12px;box-shadow:var(--shadow);}
+.tab-btn{border:none;background:transparent;color:var(--muted);font-size:11.5px;font-weight:700;padding:9px 3px;border-radius:10px;cursor:pointer;white-space:nowrap;}
 .tab-btn.active{background:var(--accent);color:#fff;}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:15px;margin-bottom:12px;box-shadow:var(--shadow);}
@@ -154,6 +154,22 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .sp-tackle-row:first-of-type{border-top:none;}
 .sp-reg-tag{display:inline-block;font-size:10px;font-weight:800;padding:1px 6px;border-radius:5px;margin-right:5px;background:var(--surface2);color:var(--muted);border:1px solid var(--line);}
 .sp-reg-tag.cur{background:var(--accent);color:#fff;border-color:var(--accent);}
+.wk-geo-row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap;}
+.wk-geo-btn{border:none;background:var(--accent);color:#fff;font-size:12.5px;font-weight:800;padding:9px 13px;border-radius:10px;cursor:pointer;}
+.wk-geo-status{font-size:11.5px;color:var(--muted);flex:1;min-width:140px;}
+.wk-list{display:flex;flex-direction:column;gap:9px;margin-top:8px;}
+.wk-card{border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:11px 12px;}
+.wk-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+.wk-name{font-size:14px;font-weight:800;color:var(--ink);}
+.wk-dist{font-size:11px;font-weight:800;color:var(--accent);background:var(--accent-soft);padding:2px 7px;border-radius:999px;white-space:nowrap;}
+.wk-badges{display:flex;gap:5px;flex-wrap:wrap;margin:5px 0;}
+.wk-badge{font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--surface);border:1px solid var(--line);color:var(--muted);}
+.wk-info{font-size:12px;line-height:1.45;color:var(--ink);margin:3px 0;}
+.wk-safe{font-size:11px;color:#c92a2a;margin-top:4px;line-height:1.4;}
+@media (prefers-color-scheme:dark){.wk-safe{color:#ff8787;}}
+.wk-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.wk-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:11.5px;font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer;text-decoration:none;}
+.wk-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
 </style>
 </head>
 <body>
@@ -182,8 +198,9 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
   </header>
 
   <nav class="tabs" role="tablist">
-    <button class="tab-btn active" data-tab="now">🌊 오늘·바다날씨</button>
-    <button class="tab-btn" data-tab="cal">📅 물때 달력</button>
+    <button class="tab-btn active" data-tab="now">🌊 날씨·물때</button>
+    <button class="tab-btn" data-tab="walk">🚶 워킹포인트</button>
+    <button class="tab-btn" data-tab="cal">📅 물때달력</button>
     <button class="tab-btn" data-tab="ban">🚫 금지구역</button>
   </nav>
 
@@ -295,7 +312,29 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
     </div>
   </section>
 
-  <!-- TAB 2: CALENDAR -->
+  <!-- TAB 2: WALKING FISHING POINTS -->
+  <section id="tabWalk" class="hide">
+    <div class="card">
+      <div class="card-title">
+        <span>🚶 전국 워킹낚시 포인트</span>
+        <span class="card-note" id="wkCountNote">32곳</span>
+      </div>
+      <div class="wk-geo-row">
+        <button class="wk-geo-btn" id="wkGeoBtn">📍 내 위치 근처 찾기</button>
+        <span class="wk-geo-status" id="wkGeoStatus">현재 위치 권한을 허용하면 가까운 순으로 정렬돼요.</span>
+      </div>
+      <div class="sp-search-wrap">
+        <input class="sp-search" id="wkSearch" type="search" placeholder="포인트·지역·어종 검색 (예: 거제, 방파제, 볼락, 감성돔, 에깅)">
+        <button class="sp-search-clear" id="wkSearchClear" aria-label="지우기">×</button>
+      </div>
+      <div class="sp-filters" id="wkRegionFilters" style="flex-wrap:wrap;"></div>
+      <div class="sp-filters" id="wkTypeFilters" style="flex-wrap:wrap;margin-top:0;"></div>
+      <div class="wk-list" id="wkList"></div>
+      <div class="disclaimer">※ 워킹 포인트는 대표적인 공개 연안 낚시터 기준이며, 출조 전 현장 통제 안내·<strong>🚫 금지구역</strong> 탭·기상 특보를 반드시 확인하세요. 테트라포드 구역은 추락 위험이 크므로 안전장비(구명조끼·미끄럼 방지화)를 꼭 착용하세요.</div>
+    </div>
+  </section>
+
+  <!-- TAB 3: CALENDAR -->
   <section id="tabCal" class="hide">
     <div class="card">
       <div class="cal-head">
@@ -667,6 +706,134 @@ function buildTackleHtml(sp, curRegion) {
     return `<div class="sp-tackle-row"><span class="sp-reg-tag ${isCur ? "cur" : ""}">${r}${isCur ? " 추천" : ""}</span>${map[r]}</div>`;
   }).join("");
   return `<div class="sp-tackle"><div class="sp-tackle-head"><span>🎣 지역별 필요 채비</span><span>${map[curRegion] ? curRegion + " 기준 우선 표시" : "해역별 비교"}</span></div>${rows}</div>`;
+}
+
+const WALK_POINTS = [
+  // 서해 (9)
+  {id:"wk_yj_man",name:"영종도 마시안·거잠포 해안",region:"서해",city:"인천 중구",type:"석축·선착장",lat:37.419,lon:126.404,species:["우럭","망둥어","놀래미","숭어"],tide:"들물~초날물 유리 · 간조 시 갯벌 드러남",facility:"주차·화장실·편의점 인접",safe:"갯벌 진입 시 들물 고립 주의"},
+  {id:"wk_yhd_sh",name:"영흥도 십리포·장경리 해변",region:"서해",city:"인천 옹진",type:"해변·서프",lat:37.279,lon:126.486,species:["광어","우럭","망둥어","숭어"],tide:"중들물~만조 전후 워킹 최적",facility:"공영주차장·화장실",safe:"영흥대교·선재대교 위는 낚시통제구역"},
+  {id:"wk_dg_sgp",name:"서산 삼길포 방파제(통제구역 외곽)",region:"서해",city:"충남 서산",type:"방파제",lat:37.001,lon:126.454,species:["우럭","볼락","주꾸미","갑오징어","감성돔"],tide:"조금~6물 약한 조류 유리",facility:"주차·화장실·식당가",safe:"부잔교·선착장은 통제구역(외곽만 가능)"},
+  {id:"wk_ta_sjd",name:"태안 신진도 방파제·석축",region:"서해",city:"충남 태안",type:"방파제",lat:36.681,lon:126.129,species:["우럭","광어","감성돔","주꾸미","갑오징어"],tide:"초들물~중들물 입질 활발",facility:"주차·낚시점·편의점",safe:"너울·테트라포드 진입 주의"},
+  {id:"wk_am_bsj",name:"안면도 백사장항·드르니항",region:"서해",city:"충남 태안",type:"석축·선착장",lat:36.583,lon:126.318,species:["주꾸미","갑오징어","우럭","망둥어"],tide:"조금 전후 맑은 물때 유리",facility:"주차·화장실·수산시장",safe:"선박 입출항로 캐스팅 주의"},
+  {id:"wk_br_oc",name:"보령 오천항 외곽 석축",region:"서해",city:"충남 보령",type:"석축·선착장",lat:36.440,lon:126.520,species:["주꾸미","갑오징어","우럭","감성돔"],tide:"조금~5물 · 초들물 피크",facility:"주차·낚시점 밀집",safe:"항내 선박 통행 주의"},
+  {id:"wk_sc_hw",name:"서천 홍원항 방파제",region:"서해",city:"충남 서천",type:"방파제",lat:36.156,lon:126.498,species:["주꾸미","갑오징어","우럭","삼치","고등어"],tide:"사는 물때(3~6물) · 들물",facility:"주차·화장실·수산물센터",safe:"외항 테트라포드 구명조끼 필수"},
+  {id:"wk_gs_be",name:"군산 비응항 외항 방파제",region:"서해",city:"전북 군산",type:"방파제",lat:35.941,lon:126.525,species:["갑오징어","주꾸미","삼치","우럭","감성돔"],tide:"조금~6물 · 끝들물~초날물",facility:"대형 주차장·편의시설",safe:"강풍·너울 시 외항 출입 자제"},
+  {id:"wk_ba_gp",name:"부안 격포항 방파제",region:"서해",city:"전북 부안",type:"방파제",lat:35.627,lon:126.469,species:["감성돔","우럭","주꾸미","갑오징어","학꽁치"],tide:"2~6물 맑은 물때 유리",facility:"주차·화장실·낚시점",safe:"만조 시 갯바위 고립 주의"},
+  // 남해 (10)
+  {id:"wk_wd_sg",name:"완도 정도리·완도항 외곽",region:"남해",city:"전남 완도",type:"석축·선착장",lat:34.307,lon:126.758,species:["감성돔","볼락","무늬오징어","참문어"],tide:"초들물~중들물 · 야간 볼락 유리",facility:"주차·편의점",safe:"완도대교 등 교량 위는 통제구역"},
+  {id:"wk_gh_nd",name:"고흥 녹동항 방파제·소록대교 주변",region:"남해",city:"전남 고흥",type:"방파제",lat:34.527,lon:127.136,species:["감성돔","볼락","갑오징어","갈치","주꾸미"],tide:"중물 전후(3~10물)",facility:"주차·화장실·식당가",safe:"항내 선박 통행 주의"},
+  {id:"wk_ys_ds",name:"여수 돌산 신기·군내항 방파제",region:"남해",city:"전남 여수",type:"방파제",lat:34.622,lon:127.772,species:["감성돔","볼락","무늬오징어","갈치","갑오징어"],tide:"중들물~초날물 · 밤낚시 활발",facility:"주차·낚시점·화장실",safe:"하멜등대 등 여수 통제구역 별도 확인"},
+  {id:"wk_nh_mj",name:"남해 미조항·송정해변 인근 갯바위",region:"남해",city:"경남 남해",type:"갯바위",lat:34.716,lon:128.046,species:["감성돔","벵에돔","무늬오징어","볼락"],tide:"4~9물 · 조류 소통 시 피크",facility:"주차·편의점",safe:"미조남항·대량방파제 등 통제구역 확인 필수"},
+  {id:"wk_sc_scp",name:"사천 삼천포 팔포·남일대 해안",region:"남해",city:"경남 사천",type:"석축·선착장",lat:34.922,lon:128.079,species:["볼락","감성돔","호래기","갑오징어","전갱이"],tide:"조금~중물 야간 가로등 피크",facility:"주차·화장실·식당",safe:"해상광장·노을전망교 등 통제구역 주의"},
+  {id:"wk_ty_mr",name:"통영 산양·삼덕항 방파제",region:"남해",city:"경남 통영",type:"방파제",lat:34.803,lon:128.374,species:["감성돔","볼락","무늬오징어","전갱이","참문어"],tide:"사는/죽는 물때 · 밤낚시 아징/볼락",facility:"주차·화장실·낚시점",safe:"방파제 외곽 너울 주의"},
+  {id:"wk_gj_jsp",name:"거제 장승포·지세포 방파제",region:"남해",city:"경남 거제",type:"방파제",lat:34.862,lon:128.727,species:["감성돔","벵에돔","무늬오징어","볼락","전갱이"],tide:"중물~사리(본류 합류지)",facility:"주차·화장실·편의시설",safe:"거제 해안산책로 통제구역 확인"},
+  {id:"wk_gj_ys",name:"거제 구조라·학동 몽돌해변",region:"남해",city:"경남 거제",type:"해변·서프",lat:34.809,lon:128.693,species:["무늬오징어","감성돔","농어","전갱이"],tide:"들물 전후 · 해질녘 피크",facility:"주차·화장실",safe:"몽돌 미끄럼·너울 주의"},
+  {id:"wk_bs_am",name:"부산 암남공원·태종대 인근 갯바위",region:"남해",city:"부산 서구/영도",type:"갯바위",lat:35.059,lon:129.018,species:["감성돔","벵에돔","무늬오징어","볼락","고등어"],tide:"중물~10물 · 조류 활발",facility:"주차·화장실",safe:"테트라포드 통제구역(송도~암남 등) 출입 금지"},
+  {id:"wk_bs_gj",name:"부산 기장 대변항·연화리 해안",region:"남해",city:"부산 기장",type:"석축·선착장",lat:35.228,lon:129.228,species:["고등어","전갱이","볼락","감성돔","무늬오징어"],tide:"초들물~중들물 · 야간 가로등",facility:"주차·식당·편의점",safe:"월드컵방파제 테트라포드·학리항 내측 통제"},
+  // 동해 (7)
+  {id:"wk_us_bj",name:"울산 방어진·슬도 인근 갯바위",region:"동해",city:"울산 동구",type:"갯바위",lat:35.481,lon:129.437,species:["감성돔","벵에돔","무늬오징어","학꽁치","고등어"],tide:"적당한 파고(0.5~1m)·들물",facility:"주차·화장실·산책로",safe:"너울성 파도 주의"},
+  {id:"wk_ph_grp",name:"포항 구룡포·호미곶 해안",region:"동해",city:"경북 포항",type:"방파제",lat:35.989,lon:129.556,species:["볼락","참가자미","감성돔","고등어","학꽁치"],tide:"동해는 물때보다 수온·파고 영향이 큼",facility:"주차·편의시설",safe:"강풍·동풍 너울 시 갯바위 진입 금지"},
+  {id:"wk_yd_gg",name:"영덕 강구항·축산항 방파제",region:"동해",city:"경북 영덕",type:"방파제",lat:36.357,lon:129.388,species:["참가자미","학꽁치","임연수어","고등어","감성돔"],tide:"동풍 약한 날 · 해질녘",facility:"주차·시장·화장실",safe:"테트라포드 추락 주의"},
+  {id:"wk_uj_hp",name:"울진 후포항·죽변항 외곽",region:"동해",city:"경북 울진",type:"방파제",lat:36.680,lon:129.457,species:["임연수어","참가자미","학꽁치","감성돔","방어"],tide:"파고 0.8m 이하 안정 시 최적",facility:"주차·낚시점·화장실",safe:"방파제 끝단 너울 주의"},
+  {id:"wk_sc_jh",name:"삼척 장호항·임원항 방파제",region:"동해",city:"강원 삼척",type:"방파제",lat:37.287,lon:129.322,species:["임연수어","학꽁치","참가자미","감성돔","무늬오징어"],tide:"맑은 날 들물~만조 전후",facility:"주차·화장실·편의점",safe:"겨울철 결빙·너울 주의"},
+  {id:"wk_gn_jmj",name:"강릉 주문진·사천진항 방파제",region:"동해",city:"강원 강릉",type:"방파제",lat:37.891,lon:128.826,species:["임연수어","학꽁치","참가자미","고등어","무늬오징어"],tide:"새벽·해질녘 입질 활발",facility:"주차·수산시장·화장실",safe:"솟대다리·솔바람다리·바다부채길 통제"},
+  {id:"wk_gs_ayj",name:"고성 아야진·거진항 방파제",region:"동해",city:"강원 고성",type:"방파제",lat:38.273,lon:128.555,species:["임연수어","참가자미","감성돔","학꽁치","대구"],tide:"동풍 잔잔한 날 최적",facility:"주차·화장실",safe:"속초해변 헤드랜드·청초호 통제구역 주의"},
+  // 제주 (6)
+  {id:"wk_jj_aw",name:"제주 애월·곽지 해안 갯바위",region:"제주",city:"제주시",type:"갯바위",lat:33.465,lon:126.322,species:["벵에돔","무늬오징어","한치","전갱이","감성돔"],tide:"조류 소통 좋은 중물~사리",facility:"주차·편의점",safe:"현무암 미끄럼·너울 주의"},
+  {id:"wk_jj_hl",name:"제주 한림항·비양도 인근 해안",region:"제주",city:"제주시",type:"방파제",lat:33.415,lon:126.256,species:["무늬오징어","벵에돔","한치","갈치","참문어"],tide:"해질녘~야간 에깅·한치 최적",facility:"주차·화장실·식당",safe:"강풍 특보 시 출조 자제"},
+  {id:"wk_jj_ss",name:"성산포·광치기 해안",region:"제주",city:"서귀포시",type:"석축·선착장",lat:33.470,lon:126.932,species:["무늬오징어","벵에돔","전갱이","갈치","부시리"],tide:"들물~초날물 · 조류 합류지",facility:"주차·편의점",safe:"바람 강한 날 파도 월파 주의"},
+  {id:"wk_jj_sgp",name:"서귀포항·법환포구 해안",region:"제주",city:"서귀포시",type:"방파제",lat:33.241,lon:126.565,species:["벵에돔","무늬오징어","돌돔","갈치","전갱이"],tide:"중물 전후 · 밤낚시 활발",facility:"주차·화장실·식당",safe:"형제섬 주변 홍합여 등 통제 확인"},
+  {id:"wk_jj_msp",name:"모슬포 운진항·산방산 해안",region:"제주",city:"서귀포시",type:"방파제",lat:33.213,lon:126.251,species:["방어","부시리","무늬오징어","벵에돔","돌돔"],tide:"본류 소통 시 대물 확률 상승",facility:"주차·낚시점·화장실",safe:"남서풍 강풍·너울 매우 주의"},
+  {id:"wk_jj_ud",name:"우도 하우목동·천진항 주변",region:"제주",city:"제주시 우도",type:"석축·선착장",lat:33.505,lon:126.953,species:["무늬오징어","벵에돔","돌돔","부시리","전갱이"],tide:"들물 전후 · 에깅 포인트 다수",facility:"항구 편의시설",safe:"도항선 막배 시간 확인 필수"}
+];
+
+let wkRegion = "전체";
+let wkType = "전체";
+let wkQuery = "";
+let userLoc = null;
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function renderWalkFilters() {
+  const rf = $("wkRegionFilters"), tf = $("wkTypeFilters");
+  if (!rf || !tf) return;
+  rf.innerHTML = ["전체","서해","남해","동해","제주"].map(r =>
+    `<button class="sp-pill ${wkRegion === r ? "active" : ""}" data-r="${r}">${r}</button>`
+  ).join("");
+  rf.querySelectorAll("button").forEach(b => b.onclick = () => { wkRegion = b.dataset.r; renderWalkFilters(); renderWalkPoints(); });
+  tf.innerHTML = ["전체","방파제","갯바위","해변·서프","석축·선착장"].map(t =>
+    `<button class="sp-pill ${wkType === t ? "active" : ""}" data-t="${t}">${t}</button>`
+  ).join("");
+  tf.querySelectorAll("button").forEach(b => b.onclick = () => { wkType = b.dataset.t; renderWalkFilters(); renderWalkPoints(); });
+}
+
+function renderWalkPoints() {
+  const el = $("wkList");
+  if (!el) return;
+  const q = wkQuery.trim().toLowerCase();
+  let list = WALK_POINTS.filter(w => {
+    if (wkRegion !== "전체" && w.region !== wkRegion) return false;
+    if (wkType !== "전체" && w.type !== wkType) return false;
+    if (q) {
+      const hay = `${w.name} ${w.city} ${w.region} ${w.type} ${w.species.join(" ")} ${w.facility}`.toLowerCase();
+      return hay.includes(q);
+    }
+    return true;
+  }).map(w => ({
+    ...w,
+    dist: userLoc ? haversineKm(userLoc.lat, userLoc.lon, w.lat, w.lon) : null
+  }));
+  if (userLoc) list.sort((a, b) => a.dist - b.dist);
+
+  $("wkCountNote").textContent = userLoc ? `거리순 · ${list.length}곳` : `${list.length}곳`;
+  if (!list.length) {
+    el.innerHTML = `<div class="disclaimer" style="text-align:center;padding:12px 0;">조건에 맞는 워킹 포인트가 없어요.</div>`;
+    return;
+  }
+  el.innerHTML = list.map(w => {
+    const distHtml = w.dist != null ? `<span class="wk-dist">약 ${w.dist < 10 ? w.dist.toFixed(1) : Math.round(w.dist)}km</span>` : "";
+    const kUrl = `https://map.kakao.com/link/map/${encodeURIComponent(w.name)},${w.lat},${w.lon}`;
+    const nUrl = `https://map.naver.com/p/search/${encodeURIComponent(w.name)}`;
+    return `<div class="wk-card">
+      <div class="wk-top">
+        <div class="wk-name">🚶 ${w.name}</div>
+        ${distHtml}
+      </div>
+      <div class="wk-badges">
+        <span class="wk-badge">${w.region} · ${w.city}</span>
+        <span class="wk-badge">${w.type}</span>
+      </div>
+      <div class="wk-info"><strong>대상 어종:</strong> ${w.species.join(" · ")}</div>
+      <div class="wk-info"><strong>추천 물때:</strong> ${w.tide}</div>
+      <div class="wk-info"><strong>편의:</strong> ${w.facility}</div>
+      <div class="wk-safe">⚠️ ${w.safe}</div>
+      <div class="wk-actions">
+        <button class="wk-btn primary" data-wk-go="${w.id}">🌊 날씨·물때 보기</button>
+        <a class="wk-btn" href="${kUrl}" target="_blank" rel="noopener">카카오맵</a>
+        <a class="wk-btn" href="${nUrl}" target="_blank" rel="noopener">네이버지도</a>
+      </div>
+    </div>`;
+  }).join("");
+
+  el.querySelectorAll("[data-wk-go]").forEach(btn => {
+    btn.onclick = () => {
+      const w = WALK_POINTS.find(x => x.id === btn.dataset.wkGo);
+      if (!w) return;
+      const portObj = { id: w.id, name: w.name, region: w.region, mode: w.region === "서해" ? 7 : 8, lat: w.lat, lon: w.lon, z: 12 };
+      selectPort(portObj);
+      document.querySelectorAll(".tab-btn").forEach(x => x.classList.toggle("active", x.dataset.tab === "now"));
+      $("tabNow").classList.remove("hide");
+      $("tabWalk").classList.add("hide");
+      $("tabCal").classList.add("hide");
+      $("tabBan").classList.add("hide");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+  });
 }
 
 const SPECIES_DATA = [
@@ -1205,8 +1372,10 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     btn.classList.add("active");
     const t = btn.dataset.tab;
     $("tabNow").classList.toggle("hide", t !== "now");
+    $("tabWalk").classList.toggle("hide", t !== "walk");
     $("tabCal").classList.toggle("hide", t !== "cal");
     $("tabBan").classList.toggle("hide", t !== "ban");
+    if (t === "walk") { renderWalkFilters(); renderWalkPoints(); }
   };
 });
 
@@ -1266,6 +1435,40 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
 
+$("wkSearch").addEventListener("input", () => {
+  wkQuery = $("wkSearch").value;
+  $("wkSearchClear").style.display = wkQuery ? "block" : "none";
+  renderWalkPoints();
+});
+$("wkSearchClear").onclick = () => {
+  wkQuery = "";
+  $("wkSearch").value = "";
+  $("wkSearchClear").style.display = "none";
+  renderWalkPoints();
+};
+$("wkGeoBtn").onclick = () => {
+  const st = $("wkGeoStatus");
+  if (!navigator.geolocation) {
+    st.textContent = "이 브라우저는 위치 기능을 지원하지 않아요. 지역 검색을 이용해 주세요.";
+    return;
+  }
+  st.textContent = "현재 위치를 확인하는 중…";
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      userLoc = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      wkRegion = "전체";
+      st.textContent = "위치 확인 완료! 가까운 순서로 정렬했어요.";
+      renderWalkFilters();
+      renderWalkPoints();
+    },
+    () => {
+      st.textContent = "위치 권한이 거부됐어요. 브라우저 설정에서 위치를 허용하거나 검색해 주세요.";
+    },
+    { enableHighAccuracy: false, timeout: 8000 }
+  );
+};
+renderWalkFilters();
+renderWalkPoints();
 renderQuickPorts();
 renderTodayTide();
 renderSpeciesPanel();
