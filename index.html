@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b4f8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>물때·바다날씨</title>
+<style>
+:root{
+  --bg:#f2f6fa;--surface:#ffffff;--surface2:#f7fafd;--ink:#0f2233;--muted:#5b7083;
+  --line:#dce6f0;--accent:#0b6bcb;--accent-dark:#0b4f8a;--accent-soft:#e4f1fe;
+  --high:#e8590c;--vhigh:#c92a2a;--mid:#1971c2;--low:#2b8a3e;
+  --radius:16px;--shadow:0 2px 10px rgba(11,45,78,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0b1520;--surface:#12202e;--surface2:#17293a;--ink:#e8f1f8;--muted:#8aa2b8;
+    --line:#22384d;--accent:#4da3ff;--accent-dark:#0b4f8a;--accent-soft:#15304a;
+    --shadow:0 2px 12px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-font-smoothing:antialiased;}
+body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
+
+.ptr{height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:700;color:var(--accent);background:var(--bg);transition:height .18s ease;}
+.ptr.active{transition:none;}
+.ptr-spin{width:16px;height:16px;border:2.5px solid var(--accent-soft);border-top-color:var(--accent);border-radius:50%;display:none;}
+.ptr.loading .ptr-spin{display:inline-block;animation:ptrspin .7s linear infinite;}
+@keyframes ptrspin{to{transform:rotate(360deg);}}
+
+.wrap{max-width:680px;margin:0 auto;padding:0 14px;}
+.hero{background:linear-gradient(155deg,#0d6eae 0%,#0b4f8a 60%,#083862 100%);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 16px 18px;border-radius:0 0 24px 24px;margin:0 -14px 12px;box-shadow:0 6px 20px rgba(8,56,98,.2);}
+.hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;}
+.hero-title{font-size:20px;font-weight:800;letter-spacing:-.3px;}
+.hero-sub{font-size:12px;opacity:.85;margin-top:2px;}
+.refresh-btn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;}
+.refresh-btn:active{transform:scale(.96);}
+
+.search-row{position:relative;margin-bottom:10px;}
+.search-input{width:100%;height:42px;border-radius:12px;border:none;padding:0 38px 0 14px;font-size:14px;background:rgba(255,255,255,.95);color:#0f2233;outline:none;}
+.search-clear{position:absolute;right:8px;top:7px;width:28px;height:28px;border-radius:50%;border:none;background:#e2eaf2;color:#334e68;font-size:14px;cursor:pointer;display:none;}
+.search-drop{position:absolute;left:0;right:0;top:46px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.22);z-index:40;max-height:280px;overflow-y:auto;display:none;}
+.search-item{padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:14px;}
+.search-item:last-child{border-bottom:none;}
+.search-item:active{background:var(--accent-soft);}
+.search-meta{font-size:12px;color:var(--muted);}
+
+.chip-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;}
+.chip-scroll::-webkit-scrollbar{display:none;}
+.port-chip{flex:0 0 auto;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;}
+.port-chip.active{background:#fff;color:#0b4f8a;border-color:#fff;font-weight:800;}
+
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--surface);padding:5px;border-radius:14px;border:1px solid var(--line);margin-bottom:12px;box-shadow:var(--shadow);}
+.tab-btn{border:none;background:transparent;color:var(--muted);font-size:13px;font-weight:700;padding:10px 6px;border-radius:10px;cursor:pointer;}
+.tab-btn.active{background:var(--accent);color:#fff;}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:15px;margin-bottom:12px;box-shadow:var(--shadow);}
+.card-title{font-size:15px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.card-note{font-size:12px;color:var(--muted);font-weight:500;}
+
+.tide-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.tide-big{font-size:30px;font-weight:900;letter-spacing:-.8px;line-height:1.1;}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;}
+.b-vhigh{background:var(--vhigh);}.b-high{background:var(--high);}.b-mid{background:var(--mid);}.b-low{background:var(--low);}
+
+.bar-row{margin-top:12px;}
+.bar-head{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:5px;}
+.bar-track{position:relative;height:14px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);overflow:hidden;}
+.bar-fill{height:100%;border-radius:999px;transition:width .35s ease;}
+.bar-gust{position:absolute;top:0;bottom:0;width:3px;background:#111;border-radius:2px;}
+@media (prefers-color-scheme:dark){.bar-gust{background:#fff;}}
+.bar-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:3px;}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;}
+.stat{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;}
+.stat-k{font-size:11px;color:var(--muted);margin-bottom:3px;}
+.stat-v{font-size:15px;font-weight:800;}
+
+.windy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}
+.windy-btn{display:block;text-align:center;text-decoration:none;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:800;padding:10px 6px;border-radius:11px;border:1px solid transparent;}
+.windy-btn:active{transform:scale(.97);}
+
+.h-chart{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:110px;padding-top:18px;}
+.h-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
+.h-val{font-size:10px;color:var(--muted);margin-bottom:2px;font-weight:700;}
+.h-bar{width:100%;min-height:4px;border-radius:5px 5px 2px 2px;background:var(--accent);}
+.h-time{font-size:10px;color:var(--muted);margin-top:4px;}
+
+.day-row{display:grid;grid-template-columns:62px 58px 1fr 66px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;}
+.day-row:last-child{border-bottom:none;}
+.day-mini-bar{height:8px;border-radius:999px;background:var(--surface2);overflow:hidden;border:1px solid var(--line);}
+.day-mini-fill{height:100%;border-radius:999px;}
+
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.cal-nav{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+.cal-dow{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:4px 0;}
+.cal-cell{min-height:56px;border:1px solid var(--line);border-radius:10px;padding:4px 3px;background:var(--surface2);display:flex;flex-direction:column;align-items:center;justify-content:space-between;cursor:pointer;}
+.cal-cell.empty{border:none;background:transparent;cursor:default;}
+.cal-cell.today{border:2px solid var(--accent);background:var(--accent-soft);}
+.cal-d{font-size:12px;font-weight:800;}
+.cal-t{font-size:11px;font-weight:700;}
+.cal-bar{width:100%;height:4px;border-radius:999px;}
+
+.sido-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;scrollbar-width:none;}
+.sido-scroll::-webkit-scrollbar{display:none;}
+.sido-chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;}
+.sido-chip.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.ban-item{padding:11px 0;border-bottom:1px solid var(--line);}
+.ban-item:last-child{border-bottom:none;}
+.ban-name{font-size:14px;font-weight:800;}
+.ban-meta{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45;}
+.ban-pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#fff0f0;color:#c92a2a;margin-right:6px;}
+@media (prefers-color-scheme:dark){.ban-pill{background:#3b1616;color:#ff8787;}}
+.map-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.map-link{text-decoration:none;font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:7px 11px;border-radius:10px;}
+.disclaimer{font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px;}
+.hide{display:none!important;}
+</style>
+</head>
+<body>
+<div class="ptr" id="ptrBar">
+  <span class="ptr-spin" aria-hidden="true"></span>
+  <span id="ptrText">↓ 당겨서 새로고침</span>
+</div>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="hero-top">
+      <div>
+        <div class="hero-title" id="heroPort">🌊 인천항</div>
+        <div class="hero-sub" id="heroSub">서해(7물) · 실시간 바다날씨 불러오는 중…</div>
+      </div>
+      <button class="refresh-btn" id="refreshBtn">↻ 새로고침</button>
+    </div>
+
+    <div class="search-row">
+      <input class="search-input" id="portSearch" type="search" placeholder="전국 항구·섬 검색 (예: 격포, 추자, 삼길포, 주문진)">
+      <button class="search-clear" id="searchClear" aria-label="지우기">×</button>
+      <div class="search-drop" id="searchDrop"></div>
+    </div>
+
+    <div class="chip-scroll" id="quickPorts"></div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="now">🌊 오늘·바다날씨</button>
+    <button class="tab-btn" data-tab="cal">📅 물때 달력</button>
+    <button class="tab-btn" data-tab="ban">🚫 금지구역</button>
+  </nav>
+
+  <!-- TAB 1: NOW -->
+  <section id="tabNow">
+    <div class="card">
+      <div class="card-title">
+        <span>오늘의 물때 · 조류 세기</span>
+        <span class="card-note" id="todayDateNote">-</span>
+      </div>
+      <div class="tide-hero">
+        <div>
+          <div class="tide-big" id="todayTide">-</div>
+          <div class="card-note" id="todayLunar" style="margin-top:4px;">음력 -</div>
+        </div>
+        <span class="badge b-mid" id="todayBadge">-</span>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-head">
+          <span>조류 흐름 (음력 기준 상대 세기)</span>
+          <span id="curText">-</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="curBar" style="width:0%;"></div>
+        </div>
+        <div class="bar-scale"><span>약함 (조금·무시)</span><span>보통 (중물)</span><span>매우 셈 (사리)</span></div>
+      </div>
+      <div class="disclaimer">※ 조류 흐름 바는 음력 날짜 기반 전국 공통 상대 세기이며, 실제 유속·만조/간조 시각은 해역·지형에 따라 달라집니다.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>실시간 바다날씨</span>
+        <span class="card-note" id="obsNote">Open-Meteo</span>
+      </div>
+      <div id="wxError" class="disclaimer hide" style="color:#c92a2a;"></div>
+
+      <div class="bar-row" style="margin-top:4px;">
+        <div class="bar-head">
+          <span id="windTitle">바람 · 돌풍</span>
+          <span id="windText">-</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="windBar" style="width:0%;"></div>
+          <div class="bar-gust" id="gustMark" style="left:0%;display:none;" title="돌풍"></div>
+        </div>
+        <div class="bar-scale"><span>0 m/s</span><span>5 (출조 주의)</span><span>10 (강풍)</span><span>15+</span></div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-head">
+          <span>파고 (물결 높이)</span>
+          <span id="waveText">-</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="waveBar" style="width:0%;"></div>
+        </div>
+        <div class="bar-scale"><span>0 m</span><span>1.0 m</span><span>2.0 m</span><span>3.0 m+</span></div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="stat-k">기온</div><div class="stat-v" id="stTemp">-</div></div>
+        <div class="stat"><div class="stat-k">수온</div><div class="stat-v" id="stSst">-</div></div>
+        <div class="stat"><div class="stat-k">파주기</div><div class="stat-v" id="stPeriod">-</div></div>
+        <div class="stat"><div class="stat-k">습도</div><div class="stat-v" id="stHum">-</div></div>
+      </div>
+
+      <div class="windy-grid">
+        <a class="windy-btn" id="wWind" target="_blank" rel="noopener">💨 Windy 바람</a>
+        <a class="windy-btn" id="wWaves" target="_blank" rel="noopener">🌊 Windy 파고</a>
+        <a class="windy-btn" id="wRain" target="_blank" rel="noopener">🌧 Windy 비</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>향후 12시간 풍속 변화</span>
+        <span class="card-note">단위: m/s</span>
+      </div>
+      <div class="h-chart" id="hourlyChart"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>7일 물때 · 예보</span>
+        <span class="card-note">기온 / 풍속 / 조류</span>
+      </div>
+      <div id="dailyList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: CALENDAR -->
+  <section id="tabCal" class="hide">
+    <div class="card">
+      <div class="cal-head">
+        <button class="cal-nav" id="calPrev">‹ 이전달</button>
+        <strong id="calTitle" style="font-size:16px;">-</strong>
+        <button class="cal-nav" id="calNext">다음달 ›</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div id="calDetail" class="card" style="margin:12px 0 0;background:var(--surface2);box-shadow:none;">
+        <div class="card-note">날짜를 누르면 그날 물때·조류 세기를 자세히 볼 수 있어요.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: BAN ZONES -->
+  <section id="tabBan" class="hide">
+    <div class="card">
+      <div class="card-title">
+        <span>전국 바다 낚시 금지·통제구역</span>
+        <span class="card-note">2026.12 공식 고시 기준</span>
+      </div>
+      <input class="search-input" id="banSearch" type="search" placeholder="항구·방파제·지역명 검색" style="border:1px solid var(--line);margin-bottom:10px;">
+      <div class="sido-scroll" id="sidoRow"></div>
+      <div id="banList"></div>
+      <div class="map-links">
+        <a class="map-link" href="https://badaweather.com/guide/fishing-ban/" target="_blank" rel="noopener">바다날씨 금지구역 전체</a>
+        <a class="map-link" href="https://www.khoa.go.kr" target="_blank" rel="noopener">국립해양조사원</a>
+        <a class="map-link" href="https://banakk.com" target="_blank" rel="noopener">바낚 금지구역 지도</a>
+      </div>
+      <div class="disclaimer">※ 지자체·해경·해수부 고시는 수시로 변경될 수 있으니 출조 전 현장 안내판 및 공식 고시를 반드시 확인하세요.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const APP_DATA = {"ports":[{"id":"incheon","name":"인천","region":"서해","mode":7,"lat":37.456,"lon":126.592,"z":10},{"id":"baekryeong","name":"백령도","region":"서해","mode":7,"lat":37.968,"lon":124.664,"z":10},{"id":"ganghwa","name":"강화·외포","region":"서해","mode":7,"lat":37.697,"lon":126.374,"z":10},{"id":"yeongjong","name":"영종·을왕","region":"서해","mode":7,"lat":37.448,"lon":126.373,"z":10},{"id":"yeongheung","name":"영흥도","region":"서해","mode":7,"lat":37.258,"lon":126.473,"z":10},{"id":"daebudo","name":"대부도·탄도","region":"서해","mode":7,"lat":37.185,"lon":126.647,"z":10},{"id":"jebudo","name":"제부도","region":"서해","mode":7,"lat":37.167,"lon":126.618,"z":10},{"id":"gungpyeong","name":"궁평항","region":"서해","mode":7,"lat":37.116,"lon":126.68,"z":10},{"id":"pyeongtaek","name":"평택·당진","region":"서해","mode":7,"lat":36.968,"lon":126.828,"z":10},{"id":"samgilpo","name":"삼길포항","region":"서해","mode":7,"lat":36.999,"lon":126.452,"z":10},{"id":"taean","name":"태안·신진도","region":"서해","mode":7,"lat":36.68,"lon":126.128,"z":10},{"id":"anmyeondo","name":"안면도·백사장","region":"서해","mode":7,"lat":36.582,"lon":126.319,"z":10},{"id":"ocheon","name":"오천항","region":"서해","mode":7,"lat":36.44,"lon":126.52,"z":10},{"id":"boryeong","name":"보령·대천","region":"서해","mode":7,"lat":36.306,"lon":126.506,"z":10},{"id":"muchangpo","name":"무창포","region":"서해","mode":7,"lat":36.246,"lon":126.535,"z":10},{"id":"hongwon","name":"서천·홍원항","region":"서해","mode":7,"lat":36.156,"lon":126.498,"z":10},{"id":"gunsan","name":"군산","region":"서해","mode":7,"lat":35.975,"lon":126.535,"z":10},{"id":"bieung","name":"비응항","region":"서해","mode":7,"lat":35.941,"lon":126.525,"z":10},{"id":"gyeokpo","name":"부안·격포항","region":"서해","mode":7,"lat":35.627,"lon":126.469,"z":10},{"id":"yeonggwang","name":"영광·법성포","region":"서해","mode":7,"lat":35.357,"lon":126.441,"z":10},{"id":"mokpo","name":"목포","region":"서해","mode":7,"lat":34.782,"lon":126.375,"z":10},{"id":"bigeumdo","name":"신안·비금도","region":"서해","mode":7,"lat":34.737,"lon":125.925,"z":10},{"id":"heuksando","name":"흑산도","region":"서해","mode":7,"lat":34.687,"lon":125.432,"z":10},{"id":"jindo","name":"진도·서망항","region":"서해","mode":7,"lat":34.364,"lon":126.143,"z":10},{"id":"wando","name":"완도","region":"남해","mode":8,"lat":34.311,"lon":126.755,"z":10},{"id":"haenam","name":"해남·땅끝","region":"남해","mode":8,"lat":34.294,"lon":126.529,"z":10},{"id":"maryang","name":"강진·마량항","region":"남해","mode":8,"lat":34.451,"lon":126.824,"z":10},{"id":"nokdong","name":"고흥·녹동항","region":"남해","mode":8,"lat":34.527,"lon":127.136,"z":10},{"id":"geomundo","name":"거문도","region":"남해","mode":8,"lat":34.027,"lon":127.309,"z":10},{"id":"yeosu","name":"여수","region":"남해","mode":8,"lat":34.739,"lon":127.743,"z":10},{"id":"dolsan","name":"여수·돌산","region":"남해","mode":8,"lat":34.651,"lon":127.775,"z":10},{"id":"gwangyang","name":"광양","region":"남해","mode":8,"lat":34.918,"lon":127.716,"z":10},{"id":"namhae","name":"남해·미조항","region":"남해","mode":8,"lat":34.716,"lon":128.046,"z":10},{"id":"samcheonpo","name":"사천·삼천포","region":"남해","mode":8,"lat":34.925,"lon":128.075,"z":10},{"id":"tongyeong","name":"통영","region":"남해","mode":8,"lat":34.844,"lon":128.426,"z":10},{"id":"yokjido","name":"욕지도","region":"남해","mode":8,"lat":34.636,"lon":128.26,"z":10},{"id":"geoje","name":"거제·장승포","region":"남해","mode":8,"lat":34.862,"lon":128.727,"z":10},{"id":"masan","name":"창원·마산","region":"남해","mode":8,"lat":35.197,"lon":128.575,"z":10},{"id":"busan","name":"부산","region":"남해","mode":8,"lat":35.098,"lon":129.043,"z":10},{"id":"gijang","name":"부산·기장","region":"남해","mode":8,"lat":35.244,"lon":129.222,"z":10},{"id":"ulsan","name":"울산·방어진","region":"동해","mode":8,"lat":35.485,"lon":129.431,"z":10},{"id":"pohang","name":"포항","region":"동해","mode":8,"lat":36.054,"lon":129.383,"z":10},{"id":"guryongpo","name":"구룡포","region":"동해","mode":8,"lat":35.989,"lon":129.556,"z":10},{"id":"yeongdeok","name":"영덕·강구항","region":"동해","mode":8,"lat":36.357,"lon":129.388,"z":10},{"id":"chuksan","name":"영덕·축산항","region":"동해","mode":8,"lat":36.508,"lon":129.448,"z":10},{"id":"uljin","name":"울진·후포항","region":"동해","mode":8,"lat":36.68,"lon":129.457,"z":10},{"id":"samcheok","name":"삼척·장호항","region":"동해","mode":8,"lat":37.287,"lon":129.322,"z":10},{"id":"donghae","name":"동해·묵호항","region":"동해","mode":8,"lat":37.552,"lon":129.118,"z":10},{"id":"gangneung","name":"강릉","region":"동해","mode":8,"lat":37.772,"lon":128.947,"z":10},{"id":"jumunjin","name":"주문진","region":"동해","mode":8,"lat":37.891,"lon":128.826,"z":10},{"id":"yangyang","name":"양양·낙산","region":"동해","mode":8,"lat":38.124,"lon":128.634,"z":10},{"id":"sokcho","name":"속초","region":"동해","mode":8,"lat":38.207,"lon":128.598,"z":10},{"id":"goseong","name":"고성·아야진","region":"동해","mode":8,"lat":38.273,"lon":128.555,"z":10},{"id":"ulleungdo","name":"울릉도·도동","region":"동해","mode":8,"lat":37.484,"lon":130.909,"z":10},{"id":"dokdo","name":"독도","region":"동해","mode":8,"lat":37.241,"lon":131.865,"z":10},{"id":"jeju","name":"제주항","region":"제주","mode":8,"lat":33.524,"lon":126.529,"z":10},{"id":"aewol","name":"제주·애월","region":"제주","mode":8,"lat":33.465,"lon":126.322,"z":10},{"id":"hallim","name":"제주·한림","region":"제주","mode":8,"lat":33.415,"lon":126.256,"z":10},{"id":"seongsan","name":"성산포","region":"제주","mode":8,"lat":33.47,"lon":126.932,"z":10},{"id":"seogwipo","name":"서귀포","region":"제주","mode":8,"lat":33.241,"lon":126.565,"z":10},{"id":"moseulpo","name":"모슬포","region":"제주","mode":8,"lat":33.213,"lon":126.251,"z":10},{"id":"chuja","name":"추자도","region":"제주","mode":8,"lat":33.962,"lon":126.298,"z":10},{"id":"marado","name":"마라도","region":"제주","mode":8,"lat":33.118,"lon":126.268,"z":10},{"id":"udo","name":"우도","region":"제주","mode":8,"lat":33.505,"lon":126.953,"z":10}],"ban_zones":[{"sido":"인천","city":"옹진군","name":"신도2리항 일원","type":"낚시통제구역","period":"해제 시까지","detail":"약 2,658㎡ · 2026.11.27 지정 (옹진군 고시 제2026-186호)"},{"sido":"인천","city":"옹진군","name":"넛출항","type":"낚시통제구역","period":"연중 24시간","detail":"10,735㎡ · 옹진군 고시 제2021-26호"},{"sido":"인천","city":"옹진군","name":"영흥대교","type":"낚시통제구역","period":"연중 24시간","detail":"16,625㎡ · 옹진군 고시 제2024-167호"},{"sido":"인천","city":"옹진군","name":"선재대교","type":"낚시통제구역","period":"연중 24시간","detail":"7,315㎡ · 옹진군 고시 제2024-167호"},{"sido":"인천","city":"옹진군","name":"뱃말항","type":"낚시통제구역","period":"연중 24시간","detail":"2,321㎡ · 옹진군 고시 제2024-167호"},{"sido":"인천","city":"옹진군","name":"하늘고래전망대·스카이워크","type":"낚시통제구역","period":"연중 24시간","detail":"3,029㎡ · 옹진군 고시 제2024-278호"},{"sido":"인천","city":"옹진군","name":"진두항 등대 일원","type":"낚시통제구역","period":"연중 24시간","detail":"52,900㎡ · 옹진군 고시 제2024-278호"},{"sido":"인천","city":"옹진군","name":"신도~시도 연도교","type":"낚시통제구역","period":"연중 24시간","detail":"7,700㎡ · 2025.10.01 지정"},{"sido":"인천","city":"옹진군","name":"시도~모도 연도교","type":"낚시통제구역","period":"연중 24시간","detail":"연도교 일원 통제"},{"sido":"인천","city":"남동구","name":"소래포구 해안 (군자대교~논현동 66-52)","type":"낚시통제구역","period":"연중","detail":"소래포구 해안 구간"},{"sido":"경기","city":"안산시","name":"시화호 내부 방조제 안쪽","type":"낚시통제구역","period":"해제 시까지","detail":"2,475,000㎡ · 안산시 고시 제2021-153호"},{"sido":"경기","city":"안산시","name":"시화호 조력발전소 바다 쪽","type":"낚시통제구역","period":"해제 시까지","detail":"1,000,000㎡ · 안산시 고시 제2021-153호"},{"sido":"경기","city":"안산시","name":"시화호 배수갑문 바다 쪽 (방아머리 선착장)","type":"낚시통제구역","period":"해제 시까지","detail":"385,000㎡ · 안산시 고시 제2021-153호"},{"sido":"경기","city":"안산시","name":"시화호 상류 연안 (MTV 연안)","type":"낚시통제구역","period":"해제 시까지","detail":"4,160,000㎡ · 안산시 고시 제2021-153호"},{"sido":"경기","city":"시흥시","name":"오이도 덕섬~소래대교 해안","type":"낚시통제구역","period":"연중 24시간","detail":"6.3km × 100m · 시흥시 고시 제2023-4호"},{"sido":"경기","city":"시흥시","name":"소래대교~방산대교~흥부배수갑문","type":"낚시통제구역","period":"연중 24시간","detail":"4.1km 물길 전체 · 시흥시 고시 제2023-4호"},{"sido":"경기","city":"시흥시","name":"오이도선착장·빨강등대","type":"낚시통제구역","period":"연중 24시간","detail":"103,439㎡ · 시흥시 고시 제2023-4호"},{"sido":"경기","city":"시흥시","name":"시화방조제 중간선착장·안쪽·거북섬 호안","type":"낚시통제구역","period":"연중 24시간","detail":"시흥시 고시 제2023-4호"},{"sido":"충남","city":"서산시","name":"벌말항 부잔교·선착장","type":"낚시통제구역","period":"연중","detail":"서산시 고시 제2021-407호"},{"sido":"충남","city":"서산시","name":"삼길포항 부잔교·선착장","type":"낚시통제구역","period":"연중","detail":"부잔교 1,680㎡·선착장 2,400㎡ · 서산시 고시 제2020-141호"},{"sido":"충남","city":"서산시","name":"창리항 부잔교","type":"낚시통제구역","period":"연중","detail":"약 1,100㎡ · 서산시 고시 제2020-141호"},{"sido":"충남","city":"당진시","name":"장고항 항내 일원 (부잔교 포함)","type":"낚시통제구역","period":"연중","detail":"약 12,000㎡ · 당진시 고시 제2022-117호"},{"sido":"전남","city":"여수시","name":"하멜등대","type":"낚시통제구역","period":"매일 17:00~24:00","detail":"1,163㎡ · 여수시 공고 제2026-3597호"},{"sido":"전남","city":"여수시","name":"국동 대경도 선착장","type":"낚시통제구역","period":"연중 24시간","detail":"240㎡ · 2016.08.12 지정"},{"sido":"전남","city":"여수시","name":"종포 해양공원·소호 동동다리","type":"낚시통제구역","period":"연중","detail":"여수시 통제구역"},{"sido":"전남","city":"여수시","name":"화태대교·안도대교","type":"낚시통제구역","period":"연중","detail":"교량 통제구역"},{"sido":"전남","city":"신안군","name":"천사대교·김대중대교·압해대교","type":"낚시통제구역","period":"해제 시까지","detail":"신안군 고시 제2022-58호 등"},{"sido":"전남","city":"신안군","name":"사옥·증도·임자(1·2)·은암·중앙·서남문·삼도·자라대교","type":"낚시통제구역","period":"해제 시까지","detail":"신안군 고시 제2022-58호"},{"sido":"전남","city":"신안군","name":"퍼플교·짱뚱어다리·가란목교·무한의다리","type":"낚시통제구역","period":"해제 시까지","detail":"신안군 고시 제2022-58호"},{"sido":"전남","city":"완도군","name":"완도·신지·장보고·고금·약산·보길·소랑·소안1교","type":"낚시통제구역","period":"연중 24시간","detail":"완도군 고시 제2019-206호 등"},{"sido":"경남","city":"거제시","name":"옥화마을 해안산책로·소동~옥림 해안산책로","type":"낚시통제구역","period":"24시간","detail":"거제시 고시 제2025-93호"},{"sido":"경남","city":"거제시","name":"소노캄 인도교·소동천 인도교","type":"낚시통제구역","period":"24시간","detail":"거제시 고시 제2025-93호"},{"sido":"경남","city":"남해군","name":"미조남항·대량방파제·항도·항촌·홍현~가천 갯바위","type":"낚시통제구역","period":"해제 시까지","detail":"남해군 고시 제2021-154호"},{"sido":"경남","city":"고성군","name":"두모·대포·동문항 선착장, 우두포항 방파제, 내신 해안도로","type":"낚시통제구역","period":"해제 시까지","detail":"고성군 고시 제2020-300호"},{"sido":"경남","city":"사천시","name":"대포항 갯벌탐방로·해상광장, 노을전망교","type":"낚시통제구역","period":"연중 24시간","detail":"사천시 고시 제2022-266호 등"},{"sido":"경남","city":"창원시","name":"명동마리나 방파제·우도보도교","type":"낚시통제구역","period":"연중 24시간","detail":"창원시 공고 제2017-239호 등"},{"sido":"경남","city":"거제시","name":"거제 앞바다 전자해도 낚시금지 해역","type":"낚시금지구역","period":"상시","detail":"국립해양조사원 전자해도 기준"},{"sido":"부산","city":"영도구","name":"부산항대교 일자방파제·하부공간","type":"낚시통제구역","period":"24시간","detail":"부산 영도구 공고 제2022-622호"},{"sido":"부산","city":"수영구","name":"민락항·남천동 삼익비치~광안대교·민락동 푸르지오~롯데캐슬 앞","type":"낚시통제구역","period":"연중 24시간","detail":"부산 수영구 고시 제2022-14호"},{"sido":"부산","city":"해운대구","name":"마린시티(파크하얏트~더샾아델리스)·청사포항 테트라포드","type":"낚시통제구역","period":"연중 24시간","detail":"부산 해운대구 고시 제2025-46호"},{"sido":"부산","city":"서구","name":"송도 거북섬 및 암남항~송도 해안 테트라포드","type":"낚시통제구역","period":"연중 24시간","detail":"부산 서구 고시 제2018-37호"},{"sido":"부산","city":"기장군","name":"대변항 월드컵방파제 테트라포드·학리항 내측","type":"낚시통제구역","period":"24시간","detail":"기장군 공고 제2025-1986호 등"},{"sido":"부산","city":"강서구","name":"신호대교 상부 전체","type":"낚시통제구역","period":"연중 24시간","detail":"부산 강서구 고시 제2024-141호"},{"sido":"부산","city":"해상","name":"부산·울산 앞바다 전자해도 낚시금지 해역","type":"낚시금지구역","period":"상시","detail":"국립해양조사원 전자해도 기준"},{"sido":"강원","city":"속초시","name":"속초해수욕장 헤드랜드","type":"낚시통제구역","period":"연중 24시간","detail":"3,031㎡ · 속초시 고시 제2021-76호"},{"sido":"강원","city":"속초시","name":"청초호 호수공원·엑스포 1대교·시민식수공원·유원지 산책로","type":"낚시통제구역","period":"연중","detail":"속초시 고시 제2015-37호 등"},{"sido":"강원","city":"강릉시","name":"정동심곡 바다부채길·연장구간·정동 다목적광장","type":"낚시통제구역","period":"연중 24시간","detail":"강릉시 고시 제2024-70호, 제2016-283호"},{"sido":"강원","city":"강릉시","name":"강문 솟대다리·강릉항 솔바람다리","type":"낚시통제구역","period":"연중","detail":"강릉시 고시 제2013-304호 등"},{"sido":"제주","city":"제주시","name":"화도(대관탈)·해암서(작은관탈) 및 부속여","type":"낚시통제구역","period":"연중","detail":"제주특별자치도 고시"},{"sido":"제주","city":"제주시","name":"섭이여(차귀도~수월봉)·홀애미여(가파도 서쪽)","type":"낚시통제구역","period":"연중","detail":"2022.10.17 지정"},{"sido":"제주","city":"서귀포시","name":"형제섬 주변 홍합여","type":"낚시통제구역","period":"연중","detail":"325㎡ · 제주특별자치도 고시 제2022-233호"}],"lunar_starts":[["2025-11-20",2025,10,0],["2025-12-20",2025,11,0],["2026-01-19",2025,12,0],["2026-02-17",2026,1,0],["2026-03-19",2026,2,0],["2026-04-17",2026,3,0],["2026-05-17",2026,4,0],["2026-06-15",2026,5,0],["2026-07-14",2026,6,0],["2026-08-13",2026,7,0],["2026-09-11",2026,8,0],["2026-10-11",2026,9,0],["2026-11-09",2026,10,0],["2026-12-09",2026,11,0],["2027-01-08",2026,12,0],["2027-02-07",2027,1,0],["2027-03-08",2027,2,0],["2027-04-07",2027,3,0],["2027-05-06",2027,4,0],["2027-06-05",2027,5,0],["2027-07-04",2027,6,0],["2027-08-02",2027,7,0],["2027-09-01",2027,8,0],["2027-09-30",2027,9,0],["2027-10-29",2027,10,0],["2027-11-28",2027,11,0],["2027-12-28",2027,12,0],["2028-01-27",2028,1,0],["2028-02-25",2028,2,0],["2028-03-26",2028,3,0],["2028-04-25",2028,4,0],["2028-05-24",2028,5,0],["2028-06-23",2028,5,1],["2028-07-22",2028,6,0],["2028-08-20",2028,7,0],["2028-09-19",2028,8,0],["2028-10-18",2028,9,0],["2028-11-16",2028,10,0],["2028-12-16",2028,11,0],["2029-01-15",2028,12,0],["2029-02-13",2029,1,0],["2029-03-15",2029,2,0],["2029-04-14",2029,3,0],["2029-05-13",2029,4,0],["2029-06-12",2029,5,0],["2029-07-12",2029,6,0],["2029-08-10",2029,7,0],["2029-09-08",2029,8,0],["2029-10-08",2029,9,0],["2029-11-06",2029,10,0],["2029-12-05",2029,11,0],["2030-01-04",2029,12,0],["2030-02-03",2030,1,0],["2030-03-04",2030,2,0],["2030-04-03",2030,3,0],["2030-05-02",2030,4,0],["2030-06-01",2030,5,0],["2030-07-01",2030,6,0],["2030-07-30",2030,7,0],["2030-08-29",2030,8,0],["2030-09-27",2030,9,0],["2030-10-27",2030,10,0],["2030-11-25",2030,11,0],["2030-12-25",2030,12,0],["2031-01-23",2031,1,0],["2031-02-22",2031,2,0],["2031-03-23",2031,3,0],["2031-04-22",2031,3,1],["2031-05-21",2031,4,0],["2031-06-20",2031,5,0],["2031-07-19",2031,6,0],["2031-08-18",2031,7,0],["2031-09-17",2031,8,0],["2031-10-16",2031,9,0],["2031-11-15",2031,10,0],["2031-12-14",2031,11,0],["2032-01-13",2031,12,0],["2032-02-11",2032,1,0],["2032-03-12",2032,2,0],["2032-04-10",2032,3,0],["2032-05-09",2032,4,0],["2032-06-08",2032,5,0],["2032-07-07",2032,6,0],["2032-08-06",2032,7,0],["2032-09-05",2032,8,0],["2032-10-04",2032,9,0],["2032-11-03",2032,10,0],["2032-12-03",2032,11,0],["2033-01-01",2032,12,0],["2033-01-31",2033,1,0],["2033-03-01",2033,2,0],["2033-03-31",2033,3,0],["2033-04-29",2033,4,0],["2033-05-28",2033,5,0],["2033-06-27",2033,6,0],["2033-07-26",2033,7,0],["2033-08-25",2033,8,0],["2033-09-23",2033,9,0],["2033-10-23",2033,10,0],["2033-11-22",2033,11,0],["2033-12-22",2033,11,1],["2034-01-20",2033,12,0],["2034-02-19",2034,1,0],["2034-03-20",2034,2,0],["2034-04-19",2034,3,0],["2034-05-18",2034,4,0],["2034-06-16",2034,5,0],["2034-07-16",2034,6,0],["2034-08-14",2034,7,0],["2034-09-13",2034,8,0],["2034-10-12",2034,9,0],["2034-11-11",2034,10,0],["2034-12-11",2034,11,0],["2035-01-10",2034,12,0],["2035-02-08",2035,1,0],["2035-03-10",2035,2,0],["2035-04-08",2035,3,0],["2035-05-08",2035,4,0],["2035-06-06",2035,5,0],["2035-07-05",2035,6,0],["2035-08-04",2035,7,0],["2035-09-02",2035,8,0],["2035-10-01",2035,9,0],["2035-10-31",2035,10,0],["2035-11-30",2035,11,0],["2035-12-29",2035,12,0],["2036-01-28",2036,1,0],["2036-02-27",2036,2,0],["2036-03-28",2036,3,0],["2036-04-26",2036,4,0],["2036-05-26",2036,5,0],["2036-06-24",2036,6,0],["2036-07-23",2036,6,1],["2036-08-22",2036,7,0],["2036-09-20",2036,8,0],["2036-10-19",2036,9,0],["2036-11-18",2036,10,0],["2036-12-18",2036,11,0],["2037-01-16",2036,12,0],["2037-02-15",2037,1,0],["2037-03-17",2037,2,0],["2037-04-16",2037,3,0],["2037-05-15",2037,4,0],["2037-06-14",2037,5,0],["2037-07-13",2037,6,0],["2037-08-11",2037,7,0],["2037-09-10",2037,8,0],["2037-10-09",2037,9,0],["2037-11-07",2037,10,0],["2037-12-07",2037,11,0],["2038-01-05",2037,12,0],["2038-02-04",2038,1,0],["2038-03-06",2038,2,0],["2038-04-05",2038,3,0],["2038-05-04",2038,4,0],["2038-06-03",2038,5,0],["2038-07-02",2038,6,0],["2038-08-01",2038,7,0],["2038-08-30",2038,8,0],["2038-09-29",2038,9,0],["2038-10-28",2038,10,0],["2038-11-26",2038,11,0],["2038-12-26",2038,12,0],["2039-01-24",2039,1,0],["2039-02-23",2039,2,0],["2039-03-25",2039,3,0],["2039-04-23",2039,4,0],["2039-05-23",2039,5,0],["2039-06-22",2039,5,1],["2039-07-21",2039,6,0],["2039-08-20",2039,7,0],["2039-09-18",2039,8,0],["2039-10-18",2039,9,0],["2039-11-16",2039,10,0],["2039-12-16",2039,11,0],["2040-01-14",2039,12,0],["2040-02-12",2040,1,0],["2040-03-13",2040,2,0],["2040-04-11",2040,3,0],["2040-05-11",2040,4,0],["2040-06-10",2040,5,0],["2040-07-09",2040,6,0],["2040-08-08",2040,7,0],["2040-09-07",2040,8,0],["2040-10-06",2040,9,0],["2040-11-05",2040,10,0],["2040-12-04",2040,11,0],["2041-01-03",2040,12,0],["2041-02-01",2041,1,0]],"west_7":{"1":"7물","2":"8물","3":"9물","4":"10물","5":"11물","6":"12물","7":"13물","8":"조금","9":"무시","10":"1물","11":"2물","12":"3물","13":"4물","14":"5물","15":"6물"},"east_south_8":{"1":"8물","2":"9물","3":"10물","4":"11물","5":"12물","6":"13물","7":"14물","8":"조금","9":"1물","10":"2물","11":"3물","12":"4물","13":"5물","14":"6물","15":"7물"}};
+const PORTS = APP_DATA.ports;
+const BAN_ZONES = APP_DATA.ban_zones;
+const LUNAR_STARTS = APP_DATA.lunar_starts;
+const WEST_7 = APP_DATA.west_7;
+const EAST_SOUTH_8 = APP_DATA.east_south_8;
+const QUICK_IDS = ["incheon","daecheon","boryeong","mokpo","yeosu","tongyeong","busan","pohang","sokcho","jeju","seogwipo","chuja"];
+const $ = (id) => document.getElementById(id);
+
+function solarToLunar(d) {
+  const ds = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  let lo = 0, hi = LUNAR_STARTS.length - 1, idx = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (LUNAR_STARTS[mid][0] <= ds) { idx = mid; lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  const [s_ds, ly, lm, leap] = LUNAR_STARTS[idx];
+  const [sy, sm, sd] = s_ds.split("-").map(Number);
+  const utcD = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const utcS = Date.UTC(sy, sm - 1, sd);
+  const ld = Math.floor((utcD - utcS) / 86400000) + 1;
+  return { ly, lm, ld, leap: !!leap };
+}
+
+function tideForDate(d) {
+  const { ly, lm, ld, leap } = solarToLunar(d);
+  const k = ((ld - 1) % 15) + 1;
+  const w7 = WEST_7[String(k)] || WEST_7[k];
+  const e8 = EAST_SOUTH_8[String(k)] || EAST_SOUTH_8[k];
+  let badge = "중물", strength = "mid", cur_pct = 50, cur_label = "보통";
+  if (!leap && lm === 7 && [14,15,16,17].includes(ld)) {
+    badge = "백중사리"; strength = "very_high"; cur_pct = 100; cur_label = "매우 셈 (백중사리)";
+  } else if ([1,2,15,16,17,30].includes(ld)) {
+    badge = [1,15,16,30].includes(ld) ? "사리" : "물 셈";
+    strength = "high";
+    cur_pct = ({1:92,15:90,16:95,30:92,2:88,17:90})[ld] || 90;
+    cur_label = cur_pct >= 92 ? "매우 셈" : "셈";
+  } else if ([8,23].includes(ld)) {
+    badge = "조금"; strength = "low"; cur_pct = 18; cur_label = "가장 약함";
+  } else if ([9,24].includes(ld)) {
+    badge = "무시"; strength = "low"; cur_pct = 15; cur_label = "거의 멈춤";
+  } else {
+    const pm = {3:82,18:82,4:72,19:72,5:58,20:58,6:44,21:44,7:30,22:30,10:26,25:26,11:40,26:40,12:54,27:54,13:68,28:68,14:80,29:80};
+    cur_pct = pm[ld] || 50;
+    cur_label = cur_pct >= 72 ? "셈" : (cur_pct >= 40 ? "보통" : "약함");
+  }
+  const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  return { date: iso, weekday: "일월화수목금토"[d.getDay()], lunar: (leap ? "윤" : "") + lm + "." + ld, lunar_year: ly, w7, e8, badge, strength, cur_pct, cur_label };
+}
+
+function curColor(pct) {
+  if (pct >= 95) return "#c92a2a";
+  if (pct >= 75) return "#e8590c";
+  if (pct >= 35) return "#1971c2";
+  return "#2b8a3e";
+}
+function windColor(ms) {
+  if (ms >= 10) return "#c92a2a";
+  if (ms >= 6) return "#e8590c";
+  if (ms >= 3.5) return "#1971c2";
+  return "#2b8a3e";
+}
+function degToDir(deg) {
+  if (deg == null) return "-";
+  const dirs = ["북","북동","동","남동","남","남서","서","북서"];
+  return dirs[Math.round(deg / 45) % 8];
+}
+function isWestCoast(lat, lon) {
+  return lon < 126.9 && lat > 34.4;
+}
+
+let activePort = PORTS[0];
+try {
+  const saved = JSON.parse(localStorage.getItem("tw_active_port") || "null");
+  if (saved && saved.name && saved.lat && saved.lon) activePort = saved;
+} catch {}
+
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+let activeSido = "전체";
+
+function renderQuickPorts() {
+  const box = $("quickPorts");
+  box.innerHTML = "";
+  const list = QUICK_IDS.map(id => PORTS.find(p => p.id === id)).filter(Boolean);
+  for (const p of list) {
+    const b = document.createElement("button");
+    b.className = "port-chip" + (p.name === activePort.name ? " active" : "");
+    b.textContent = p.name;
+    b.onclick = () => selectPort(p);
+    box.appendChild(b);
+  }
+}
+
+function renderTodayTide() {
+  const now = new Date();
+  const t = tideForDate(now);
+  const sys = activePort.system === "7" ? "서해(7물)" : "남·동·제주(8물)";
+  $("heroPort").textContent = "🌊 " + activePort.name;
+  $("todayDateNote").textContent = `${t.date} (${t.weekday})`;
+  $("todayTide").textContent = activePort.system === "7" ? t.w7 : t.e8;
+  $("todayLunar").textContent = `음력 ${t.lunar} · ${sys}`;
+  const b = $("todayBadge");
+  b.textContent = t.badge;
+  b.className = "badge " + (t.strength === "very_high" ? "b-vhigh" : t.strength === "high" ? "b-high" : t.strength === "low" ? "b-low" : "b-mid");
+  $("curText").textContent = `${t.cur_pct}% · ${t.cur_label}`;
+  $("curBar").style.width = t.cur_pct + "%";
+  $("curBar").style.background = curColor(t.cur_pct);
+
+  $("wWind").href = `https://www.windy.com/?${activePort.lat},${activePort.lon},10`;
+  $("wWaves").href = `https://www.windy.com/-Waves-waves?waves,${activePort.lat},${activePort.lon},10`;
+  $("wRain").href = `https://www.windy.com/-Rain-thunder-rain?rain,${activePort.lat},${activePort.lon},10`;
+}
+
+async function fetchLiveWeather(port) {
+  $("wxError").classList.add("hide");
+  const sys = port.system === "7" ? "서해(7물)" : "남·동·제주(8물)";
+  $("heroSub").textContent = `${sys} · 실시간 바다날씨 갱신 중…`;
+  try {
+    const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${port.lat}&longitude=${port.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=7`;
+    const marUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${port.lat}&longitude=${port.lon}&current=wave_height,wave_period,sea_surface_temperature&timezone=Asia%2FSeoul`;
+    const [wxRes, marRes] = await Promise.allSettled([fetch(wxUrl), fetch(marUrl)]);
+    if (wxRes.status !== "fulfilled" || !wxRes.value.ok) throw new Error("날씨 서버 응답 없음");
+    const wx = await wxRes.value.json();
+    let mar = null;
+    if (marRes.status === "fulfilled" && marRes.value.ok) mar = await marRes.value.json();
+
+    const c = wx.current || {};
+    const mc = (mar && mar.current) || {};
+    const ws = Number(c.wind_speed_10m ?? 0);
+    const wg = Number(c.wind_gusts_10m ?? ws);
+    const wd = degToDir(c.wind_direction_10m);
+    const wh = mc.wave_height != null ? Number(mc.wave_height) : null;
+    const wp = mc.wave_period != null ? Number(mc.wave_period) : null;
+    const sst = mc.sea_surface_temperature != null ? Number(mc.sea_surface_temperature) : null;
+
+    $("windTitle").textContent = `바람 (${wd}) · 돌풍 눈금`;
+    $("windText").textContent = `${ws.toFixed(1)} m/s (돌풍 ${wg.toFixed(1)})`;
+    $("windBar").style.width = Math.min(100, (ws / 15) * 100) + "%";
+    $("windBar").style.background = windColor(ws);
+    $("gustMark").style.display = "block";
+    $("gustMark").style.left = Math.min(99, (wg / 15) * 100) + "%";
+
+    if (wh != null) {
+      $("waveText").textContent = `${wh.toFixed(2)} m`;
+      $("waveBar").style.width = Math.min(100, (wh / 3) * 100) + "%";
+      $("waveBar").style.background = wh >= 2 ? "#c92a2a" : (wh >= 1.2 ? "#e8590c" : "#1971c2");
+    } else {
+      $("waveText").textContent = "내륙/해역 정보 없음";
+      $("waveBar").style.width = "0%";
+    }
+
+    $("stTemp").textContent = c.temperature_2m != null ? `${Number(c.temperature_2m).toFixed(1)}°` : "-";
+    $("stSst").textContent = sst != null ? `${sst.toFixed(1)}°` : "-";
+    $("stPeriod").textContent = wp != null ? `${wp.toFixed(1)}s` : "-";
+    $("stHum").textContent = c.relative_humidity_2m != null ? `${Math.round(c.relative_humidity_2m)}%` : "-";
+
+    const tStr = (c.time || "").slice(11, 16) || new Date().toTimeString().slice(0, 5);
+    $("obsNote").textContent = `${tStr} 기준 · Open-Meteo`;
+    $("heroSub").textContent = `${sys} · 바람 ${ws.toFixed(1)}m/s${wh != null ? " · 파고 " + wh.toFixed(1) + "m" : ""}`;
+
+    // 12h chart
+    const times = (wx.hourly && wx.hourly.time) || [];
+    const hws = (wx.hourly && wx.hourly.wind_speed_10m) || [];
+    const nowIsoHour = new Date().toISOString().slice(0, 13);
+    let startIdx = times.findIndex(x => x.slice(0, 13) >= nowIsoHour);
+    if (startIdx < 0) startIdx = 0;
+    const slice = times.slice(startIdx, startIdx + 12).map((tm, i) => ({
+      h: tm.slice(11, 13) + "시",
+      v: Number(hws[startIdx + i] ?? 0)
+    }));
+    const maxV = Math.max(6, ...slice.map(x => x.v));
+    $("hourlyChart").innerHTML = slice.map(x => `
+      <div class="h-col">
+        <div class="h-val">${x.v.toFixed(0)}</div>
+        <div class="h-bar" style="height:${Math.max(6, (x.v / maxV) * 68)}px;background:${windColor(x.v)};"></div>
+        <div class="h-time">${x.h}</div>
+      </div>`).join("");
+
+    // 7d list
+    const dTimes = (wx.daily && wx.daily.time) || [];
+    const dMax = (wx.daily && wx.daily.temperature_2m_max) || [];
+    const dMin = (wx.daily && wx.daily.temperature_2m_min) || [];
+    const dWind = (wx.daily && wx.daily.wind_speed_10m_max) || [];
+    $("dailyList").innerHTML = dTimes.slice(0, 7).map((ds, i) => {
+      const dt = new Date(ds + "T00:00:00");
+      const td = tideForDate(dt);
+      const tLabel = port.system === "7" ? td.w7 : td.e8;
+      return `<div class="day-row">
+        <div><strong>${ds.slice(5)}</strong> <span class="card-note">${td.weekday}</span></div>
+        <div><strong style="color:${curColor(td.cur_pct)}">${tLabel}</strong></div>
+        <div class="day-mini-bar"><div class="day-mini-fill" style="width:${td.cur_pct}%;background:${curColor(td.cur_pct)};"></div></div>
+        <div style="text-align:right;font-size:12px;">${Math.round(dMin[i] ?? 0)}°/${Math.round(dMax[i] ?? 0)}° · ${Number(dWind[i] ?? 0).toFixed(0)}m/s</div>
+      </div>`;
+    }).join("");
+  } catch (err) {
+    $("wxError").classList.remove("hide");
+    $("wxError").textContent = "실시간 날씨를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 아래로 당겨 새로고침해 주세요.";
+    $("heroSub").textContent = `${sys} · 오프라인 (물때·달력·금지구역 이용 가능)`;
+  }
+}
+
+function selectPort(p) {
+  activePort = p;
+  try { localStorage.setItem("tw_active_port", JSON.stringify(p)); } catch {}
+  $("searchDrop").style.display = "none";
+  $("portSearch").value = "";
+  $("searchClear").style.display = "none";
+  renderQuickPorts();
+  renderTodayTide();
+  renderCalendar();
+  fetchLiveWeather(p);
+}
+
+let searchTimer = null;
+$("portSearch").addEventListener("input", () => {
+  const q = $("portSearch").value.trim();
+  $("searchClear").style.display = q ? "block" : "none";
+  if (!q) { $("searchDrop").style.display = "none"; return; }
+  const local = PORTS.filter(p => p.name.includes(q) || (p.region || "").includes(q)).slice(0, 8);
+  renderSearchDrop(local, []);
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(async () => {
+    try {
+      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=ko&format=json`);
+      if (!r.ok) return;
+      const d = await r.json();
+      const extra = (d.results || []).filter(x => x.country_code === "KR").map(x => ({
+        id: `geo_${x.latitude}_${x.longitude}`,
+        name: x.name,
+        region: x.admin1 || "한국",
+        lat: x.latitude,
+        lon: x.longitude,
+        system: isWestCoast(x.latitude, x.longitude) ? "7" : "8",
+      }));
+      renderSearchDrop(local, extra);
+    } catch {}
+  }, 300);
+});
+$("searchClear").onclick = () => {
+  $("portSearch").value = "";
+  $("searchClear").style.display = "none";
+  $("searchDrop").style.display = "none";
+};
+function renderSearchDrop(local, extra) {
+  const drop = $("searchDrop");
+  const seen = new Set(local.map(x => x.name));
+  const merged = [...local, ...extra.filter(x => !seen.has(x.name))];
+  if (!merged.length) {
+    drop.innerHTML = `<div class="search-item"><span class="search-meta">검색 결과가 없어요</span></div>`;
+    drop.style.display = "block";
+    return;
+  }
+  drop.innerHTML = "";
+  for (const p of merged) {
+    const row = document.createElement("div");
+    row.className = "search-item";
+    row.innerHTML = `<strong>${p.name}</strong><span class="search-meta">${p.region || ""} · ${p.system === "7" ? "7물식" : "8물식"}</span>`;
+    row.onclick = () => selectPort(p);
+    drop.appendChild(row);
+  }
+  drop.style.display = "block";
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".search-row")) $("searchDrop").style.display = "none";
+});
+
+function renderCalendar() {
+  $("calTitle").textContent = `${calYear}년 ${calMonth + 1}월`;
+  const grid = $("calGrid");
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const firstDow = new Date(calYear, calMonth, 1).getDay();
+  const days = new Date(calYear, calMonth + 1, 0).getDate();
+  let html = ["일","월","화","수","목","금","토"].map(d => `<div class="cal-dow">${d}</div>`).join("");
+  for (let i = 0; i < firstDow; i++) html += `<div class="cal-cell empty"></div>`;
+  for (let day = 1; day <= days; day++) {
+    const dt = new Date(calYear, calMonth, day);
+    const td = tideForDate(dt);
+    const lbl = activePort.system === "7" ? td.w7 : td.e8;
+    const isToday = td.date === todayIso;
+    html += `<div class="cal-cell${isToday ? " today" : ""}" data-d="${td.date}">
+      <div class="cal-d">${day}</div>
+      <div class="cal-t" style="color:${curColor(td.cur_pct)}">${lbl}</div>
+      <div class="cal-bar" style="background:${curColor(td.cur_pct)};opacity:${Math.max(0.25, td.cur_pct / 100)}"></div>
+    </div>`;
+  }
+  grid.innerHTML = html;
+  grid.querySelectorAll(".cal-cell[data-d]").forEach(el => {
+    el.onclick = () => {
+      const ds = el.dataset.d;
+      const td = tideForDate(new Date(ds + "T00:00:00"));
+      $("calDetail").innerHTML = `
+        <div class="tide-hero">
+          <div>
+            <strong>${ds} (${td.weekday}) · 음력 ${td.lunar}</strong>
+            <div style="font-size:20px;font-weight:900;margin-top:4px;color:${curColor(td.cur_pct)}">
+              ${activePort.system === "7" ? td.w7 : td.e8} (${td.badge})
+            </div>
+          </div>
+          <div class="card-note">서해 ${td.w7} / 남·동·제주 ${td.e8}</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-head"><span>조류 상대 세기</span><span>${td.cur_pct}% · ${td.cur_label}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${td.cur_pct}%;background:${curColor(td.cur_pct)};"></div></div>
+        </div>`;
+    };
+  });
+}
+$("calPrev").onclick = () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); };
+$("calNext").onclick = () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); };
+
+function renderSidos() {
+  const sidos = ["전체", ...Array.from(new Set(BAN_ZONES.map(z => z.sido)))];
+  $("sidoRow").innerHTML = "";
+  for (const s of sidos) {
+    const b = document.createElement("button");
+    b.className = "sido-chip" + (s === activeSido ? " active" : "");
+    b.textContent = s;
+    b.onclick = () => { activeSido = s; renderSidos(); renderBanZones(); };
+    $("sidoRow").appendChild(b);
+  }
+}
+function renderBanZones() {
+  const q = $("banSearch").value.trim();
+  const list = BAN_ZONES.filter(z => (activeSido === "전체" || z.sido === activeSido) && (!q || `${z.name} ${z.sido} ${z.city} ${z.reason}`.includes(q)));
+  if (!list.length) {
+    $("banList").innerHTML = `<div class="disclaimer">일치하는 금지구역이 없어요.</div>`;
+    return;
+  }
+  $("banList").innerHTML = list.map(z => `
+    <div class="ban-item">
+      <div class="ban-name"><span class="ban-pill">${z.status || "금지"}</span>${z.name}</div>
+      <div class="ban-meta">${z.sido} ${z.city || ""} · ${z.period || "상시"}${z.reason ? " · " + z.reason : ""}</div>
+    </div>`).join("");
+}
+$("banSearch").addEventListener("input", renderBanZones);
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tab-btn").forEach(x => x.classList.remove("active"));
+    btn.classList.add("active");
+    const t = btn.dataset.tab;
+    $("tabNow").classList.toggle("hide", t !== "now");
+    $("tabCal").classList.toggle("hide", t !== "cal");
+    $("tabBan").classList.toggle("hide", t !== "ban");
+  };
+});
+
+$("refreshBtn").onclick = () => { renderTodayTide(); fetchLiveWeather(activePort); };
+
+const ptrBar = $("ptrBar"), ptrText = $("ptrText");
+let ptrStartY = 0, ptrPull = 0, ptrTracking = false, ptrBusy = false;
+const PTR_THRESHOLD = 64;
+window.addEventListener("touchstart", (e) => {
+  if (ptrBusy || e.touches.length !== 1) return;
+  if (window.scrollY <= 0) { ptrStartY = e.touches[0].clientY; ptrTracking = true; ptrPull = 0; }
+}, { passive: true });
+window.addEventListener("touchmove", (e) => {
+  if (!ptrTracking || ptrBusy) return;
+  const dy = e.touches[0].clientY - ptrStartY;
+  if (dy <= 0 || window.scrollY > 0) { ptrPull = 0; ptrBar.style.height = "0px"; return; }
+  ptrPull = Math.min(92, dy * 0.55);
+  ptrBar.classList.add("active");
+  ptrBar.style.height = ptrPull + "px";
+  ptrText.textContent = ptrPull >= PTR_THRESHOLD ? "↻ 놓으면 새로고침" : "↓ 당겨서 새로고침";
+}, { passive: true });
+window.addEventListener("touchend", async () => {
+  ptrBar.classList.remove("active");
+  if (ptrPull >= PTR_THRESHOLD && !ptrBusy) {
+    ptrBusy = true;
+    ptrBar.classList.add("loading");
+    ptrBar.style.height = "48px";
+    ptrText.textContent = "날씨·물때 새로고침 중…";
+    renderTodayTide();
+    await fetchLiveWeather(activePort);
+    ptrBar.classList.remove("loading");
+    ptrText.textContent = "최신 상태로 갱신했어요!";
+    setTimeout(() => { ptrBar.style.height = "0px"; ptrBusy = false; }, 650);
+  } else {
+    ptrBar.style.height = "0px";
+  }
+  ptrTracking = false;
+  ptrPull = 0;
+}, { passive: true });
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+
+renderQuickPorts();
+renderTodayTide();
+renderCalendar();
+renderSidos();
+renderBanZones();
+fetchLiveWeather(activePort);
+</script>
+</body>
+</html>
