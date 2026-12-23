@@ -143,6 +143,17 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .sp-day-t{font-size:10px;font-weight:800;margin:2px 0;color:var(--ink);}
 .sp-day-g{font-size:9.5px;font-weight:800;color:#fff;border-radius:5px;padding:2px 0;display:block;}
 .sp-detail-note{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.45;}
+.sp-search-wrap{position:relative;margin:8px 0 6px;}
+.sp-search{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:10px;padding:9px 32px 9px 11px;font-size:13px;outline:none;}
+.sp-search:focus{border-color:var(--accent);}
+.sp-search-clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;display:none;}
+.sp-more-btn{width:100%;margin-top:8px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-size:12.5px;font-weight:700;padding:9px;border-radius:10px;cursor:pointer;}
+.sp-tackle{margin-top:8px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:8px 10px;}
+.sp-tackle-head{font-size:11px;font-weight:800;color:var(--accent);margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;}
+.sp-tackle-row{font-size:11.5px;line-height:1.45;color:var(--ink);padding:3px 0;border-top:1px dashed var(--line);}
+.sp-tackle-row:first-of-type{border-top:none;}
+.sp-reg-tag{display:inline-block;font-size:10px;font-weight:800;padding:1px 6px;border-radius:5px;margin-right:5px;background:var(--surface2);color:var(--muted);border:1px solid var(--line);}
+.sp-reg-tag.cur{background:var(--accent);color:#fff;border-color:var(--accent);}
 </style>
 </head>
 <body>
@@ -253,12 +264,18 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
         <span>🐟 어종별 오늘 낚시 지수</span>
         <span class="card-note" id="spNote">날씨·물때 반영 중</span>
       </div>
-      <div class="sp-filters">
+      <div class="sp-search-wrap">
+        <input class="sp-search" id="spSearch" type="search" placeholder="어종 검색 (예: 감성돔, 감시, 쭈꾸미, 도다리, 벵에돔, 문어)">
+        <button class="sp-search-clear" id="spSearchClear" aria-label="지우기">×</button>
+      </div>
+      <div class="sp-filters" style="flex-wrap:wrap;">
         <button class="sp-pill active" id="spModeRegion">이 해역 어종</button>
-        <button class="sp-pill" id="spModeAll">전체 10어종</button>
+        <button class="sp-pill" id="spModeAll">전체 42어종</button>
+        <button class="sp-pill" id="spHideBan">금어기 제외</button>
       </div>
       <div class="sp-list" id="speciesList"></div>
-      <div class="disclaimer">※ 표층 수온·바람/돌풍·파고·음력 물때·시즌·금어기(수산자원관리법 시행령) 기준 참고 지수예요. 누르면 7일치 날짜별 적합도가 펼쳐져요. 실제 조과는 포인트·채비·저층 수온에 따라 달라요.</div>
+      <button class="sp-more-btn hide" id="spMoreBtn"></button>
+      <div class="disclaimer">※ 수산자원관리법 시행령 별표 1·2(2026 기준) 금어기·금지체장 반영. 표층 수온·바람/돌풍·파고·음력 물때·시즌 기준 참고 지수이며, 어종 카드를 누르면 7일치 적합도가 펼쳐져요. 실제 조과는 포인트·채비·저층 수온에 따라 달라요.</div>
     </div>
 
     <div class="card">
@@ -429,97 +446,295 @@ function renderTodayTide() {
   $("wRain").href = `https://www.windy.com/-Rain-thunder-rain?rain,${activePort.lat},${activePort.lon},10`;
 }
 
-const SPECIES_DATA = [
-  {
-    id:"urock", emoji:"🐟", name:"우럭", sub:"조피볼락",
-    regions:["서해","남해","동해","제주"],
-    temp:[10,22], bestTemp:[14,20], cur:[10,60],
-    seasons:[1,2,3,4,5,6,7,8,9,10,11,12], peak:[5,6,10,11],
-    minSize:"23cm", ban:null,
-    tip:"추위에 강해 사계절 가능 · 사리보다 약~중물 선호"
+const TACKLE_BY_REGION = {
+  gamseong:{
+    "서해":"원투·갯바위 1~1.5호 · 합사 1~1.5호 / 쇼크리더 3~4호 · 고리봉돌 15~25호 또는 전유동 0.5~1호 · 크릴·청갯지렁이",
+    "남해":"갯바위 1~1.2호 5.3m · 원줄 2~2.5호 / 목줄 1.5~2호 · 구멍찌 0.5~1.5호 반유동 · 크릴·깐새우",
+    "동해":"갯바위 1~1.2호 · 원줄 2호 / 목줄 1.2~1.7호 · 구멍찌 B~0.8호 · 크릴·홍갯지렁이",
+    "제주":"갯바위 1.2~1.5호 · 원줄 2.5~3호 / 목줄 1.7~2.5호 · 구멍찌 0.5~1.5호 · 크릴·옥수수"
   },
-  {
-    id:"bollak", emoji:"🐟", name:"볼락", sub:"",
-    regions:["남해","동해","제주"],
-    temp:[12,20], bestTemp:[14,19], cur:[10,60],
-    seasons:[11,12,1,2,3,4,5], peak:[12,1,2,3],
-    minSize:"15cm", ban:null,
-    tip:"겨울~봄 밤낚시 대표 · 조금~중물 약한 조류 유리"
+  chamdom:{
+    "서해":"타이라바 전용대(L~ML) · 합사 0.8~1호 / 리더 3~4호 · 헤드 60~100g(조류 셈 시 120g) · 오렌지·레드 스커트",
+    "남해":"타이라바대 또는 갯바위 1.5호 · 합사 0.8~1호 / 리더 3~4호 · 헤드 45~80g / 찌낚시 1~2호 · 크릴·민물새우",
+    "제주":"타이라바·갯바위 1.7~2호 · 합사 1~1.2호 / 리더 4~5호 · 헤드 80~120g / 본류 반유동 1~2호 · 크릴"
   },
-  {
-    id:"gwangeo", emoji:"🐟", name:"광어", sub:"넙치",
-    regions:["서해","남해","동해","제주"],
-    temp:[12,25], bestTemp:[18,24], cur:[30,78],
-    seasons:[5,6,7,8,9,10,11], peak:[6,7,8,9,10],
-    minSize:"35cm", ban:null,
-    tip:"바닥층 공략 · 초들물~적당한 조류 흐름이 유리"
+  benge:{
+    "남해":"갯바위 0.8~1.2호 · 원줄 1.7~2호 / 목줄 1.2~1.7호 · 제로찌(0~00)·G2 · 빵가루·크릴",
+    "제주":"갯바위 1.2~1.5호 · 원줄 2~2.5호 / 목줄 1.5~2.5호 · 제로찌~G2(긴꼬리용 0.5호) · 크릴·빵가루",
+    "동해":"갯바위 0.8~1호 · 원줄 1.7~2호 / 목줄 1~1.5호 · G2~B 저부력찌 · 크릴·파래"
   },
-  {
-    id:"gamseong", emoji:"🎣", name:"감성돔", sub:"",
-    regions:["서해","남해","동해","제주"],
-    temp:[10,24], bestTemp:[16,22], cur:[25,78],
-    seasons:[1,2,3,4,9,10,11,12], peak:[10,11,12,1],
-    minSize:"25cm", ban:{start:"05-01",end:"05-31",label:"5.1~5.31"},
-    tip:"사는·죽는 물때 선호 · 10℃ 아래면 깊은 곳 공략"
+  doldom:{
+    "남해":"원투대 3~4호 5m · 원줄 12~16호 / 와이어·케블라 목줄 · 버림봉돌 20~35호 · 성게·참갯지렁이·게",
+    "제주":"원투대 4~5호 · 원줄 14~20호 / 와이어 목줄 · 버림봉돌 30~40호 · 보라성게·전복·게",
+    "동해":"원투대 3호 · 원줄 10~14호 / 합사 목줄 · 봉돌 20~30호 · 참갯지렁이·성게"
   },
-  {
-    id:"chamdom", emoji:"🐠", name:"참돔", sub:"",
-    regions:["서해","남해","제주"],
-    temp:[15,25], bestTemp:[18,24], cur:[55,95],
-    seasons:[4,5,6,7,8,9,10,11], peak:[5,6,9,10],
-    minSize:"24cm", ban:null,
-    tip:"조류 소통 좋은 사리~중물 선호 · 15℃ 아래 입질 둔화"
+  ssangdom:{
+    "남해":"라이트~미디엄 지깅대 · 합사 2~3호 / 리더 40~60lb · 메탈지그 120~200g / 생미끼 외줄 · 활오징어·전갱이",
+    "제주":"지깅대 2~3호 · 합사 2.5~4호 / 리더 50~80lb · 메탈지그 150~250g · 생미끼 외줄"
   },
-  {
-    id:"jukkumi", emoji:"🐙", name:"주꾸미", sub:"",
-    regions:["서해","남해"],
-    temp:[13,20], bestTemp:[14,19], cur:[10,55],
-    seasons:[1,2,3,4,9,10,11,12], peak:[9,10,11],
-    minSize:null, ban:{start:"05-11",end:"08-31",label:"5.11~8.31"},
-    tip:"조금 전후 약한 물때 유리 · 바닥 수온 15℃ 안팎 피크"
+  hwangdom:{
+    "남해":"선상 외줄·타이라바대 · 합사 0.8~1.2호 · 싱커 60~100g · 외줄채비 2~3단 · 오징어·크릴",
+    "제주":"선상 외줄대 · 합사 1~1.5호 · 봉돌 80~120g · 카드/외줄채비 · 오징어살·크릴"
   },
-  {
-    id:"gapojing", emoji:"🦑", name:"갑오징어", sub:"",
-    regions:["서해","남해"],
-    temp:[12,20], bestTemp:[12,18], cur:[28,68],
-    seasons:[3,4,5,6,9,10,11], peak:[4,5,10,11],
-    minSize:null, ban:null,
-    tip:"봄(4~6월)·가을(10~11월) 적당한 조류 흐름 선호"
+  okdom:{
+    "제주":"심해 선상대 · 합사 1.5~2호 · 봉돌 80~150g · 편대/외줄 2~3단 바늘 10~12호 · 오징어살·새우",
+    "남해":"선상 외줄대 · 합사 1.2~1.5호 · 봉돌 80~120g · 편대채비 · 오징어·크릴"
   },
-  {
-    id:"muni", emoji:"🦑", name:"무늬오징어", sub:"",
-    regions:["남해","제주","동해"],
-    temp:[18,26], bestTemp:[18,23], cur:[30,78],
-    seasons:[4,5,6,7,8,9,10,11], peak:[9,10,11],
-    minSize:null, ban:null,
-    tip:"따뜻한 물(18℃+) 선호 · 15℃ 미만이면 활성 급감"
+  urock:{
+    "서해":"선상 우럭대(MH) / 방파제 루어대 · 합사 1.5~2호 · 봉돌 30~50호(먼바다 80~100호) · 2~3단 카드·다운샷 · 오징어·꼴뚜기·웜",
+    "남해":"방파제 락피쉬(ML~M) / 선상대 · 합사 0.8~1.5호 · 지그헤드 5~14g / 봉돌 30~50호 · 3~4인치 웜·청갯지렁이",
+    "동해":"선상·방파제 루어대 · 합사 1~1.5호 · 봉돌 40~60호 / 지그헤드 7~14g · 오징어·웜",
+    "제주":"라이트 루어~쇼어지깅대 · 합사 1~1.5호 · 지그헤드 10~20g · 웜·갯지렁이"
   },
-  {
-    id:"galchi", emoji:"🐟", name:"갈치", sub:"",
-    regions:["남해","제주","서해"],
-    temp:[18,26], bestTemp:[20,24], cur:[45,92],
-    seasons:[6,7,8,9,10,11,12], peak:[8,9,10,11],
-    minSize:"항문장 18cm", ban:{start:"07-01",end:"07-31",label:"7.1~7.31(33°이북)"},
-    tip:"야간 중·상층 회유 · 21~23℃ 어장 활성 최고"
+  bollak:{
+    "남해":"볼락 루어대(UL~L) · PE 0.3~0.4호 / 리더 1.2~1.5호 · 지그헤드 1~3g 또는 던질찌 · 1.5~2인치 스트레이트 웜",
+    "동해":"볼락 루어대(UL~L) · PE 0.3~0.4호 · 지그헤드 1~2.5g / 볼락카드 · 청갯지렁이·웜",
+    "제주":"루어대(L~ML) · PE 0.4~0.6호 · 지그헤드 2~5g / 던질찌 · 야광 웜·크릴"
   },
-  {
-    id:"bangeo", emoji:"🐟", name:"방어", sub:"",
-    regions:["제주","동해","남해"],
-    temp:[15,22], bestTemp:[15,20], cur:[55,98],
-    seasons:[10,11,12,1,2,3], peak:[11,12,1,2],
-    minSize:"30cm", ban:null,
-    tip:"겨울철 제주·동해남부 대표 · 강한 조류 소통 유리"
+  yeolgi:{
+    "남해":"외줄 선상대 · 합사 1.5~2호 · 봉돌 60~100호 · 열기카드 5~7단 · 오징어살·크릴",
+    "동해":"외줄 선상대 · 합사 1.5~2호 · 봉돌 80~120호 · 열기카드 5~7단 · 오징어·꽁치살",
+    "제주":"외줄 선상대 · 합사 2호 · 봉돌 80~120호 · 카드채비 · 오징어·크릴"
+  },
+  noraemi:{
+    "서해":"원투대 / 방파제 루어대(ML) · 원줄 2~3호 · 묶음추 15~25호 / 지그헤드 7~14g · 청갯지렁이·호그웜",
+    "남해":"원투·루어대(ML) · 원줄 2~3호 · 묶음추 10~20호 / 지그헤드 5~10g · 청갯지렁이·웜",
+    "동해":"원투대 · 원줄 2~3호 · 묶음추 20~30호 · 청갯지렁이·홍갯지렁이",
+    "제주":"루어·원투대 · 원줄 2~3호 · 봉돌 15~20호 · 갯지렁이·크릴"
+  },
+  ssori:{
+    "서해":"구멍치기·루어대(M) · 합사 1~1.5호 · 브라크리 10~18g / 지그헤드 7~14g · 갯지렁이·웜",
+    "남해":"구멍치기·루어대(ML~M) · 합사 0.8~1.2호 · 브라크리 7~14g · 갯지렁이·크릴",
+    "동해":"구멍치기·루어대(ML~M) · 합사 0.8~1.2호 · 브라크리 10~18g · 갯지렁이·오징어",
+    "제주":"루어대(M) · 합사 1~1.5호 · 지그헤드 7~14g · 갯지렁이·웜"
+  },
+  gwangeo:{
+    "서해":"다운샷 전용대(ML~M) · 합사 0.8~1호 / 리더 3~4호 · 봉돌 12~18호(조류 셈 20호) · 4인치 섀드웜·와이드갭 2/0",
+    "남해":"다운샷·루어대(M) · 합사 0.8~1.2호 / 리더 3~4호 · 봉돌 10~16호 · 섀드웜·생미끼(전갱이)",
+    "동해":"다운샷·쇼어지깅대(M) · 합사 1~1.2호 · 봉돌 15~20호 / 메탈지그 30~40g · 섀드웜",
+    "제주":"서프·루어대(M~MH) · 합사 1~1.5호 · 지그헤드 20~30g / 미노우 120mm · 섀드웜"
+  },
+  dodari:{
+    "서해":"원투·선상대 · 원줄 2~3호 · 도다리 편대/묶음추 15~25호 · 청갯지렁이",
+    "남해":"선상 도다리대 / 원투대 · 합사 1호 · 편대채비+봉돌 15~25호 · 청갯지렁이·참갯지렁이",
+    "동해":"원투대 · 원줄 3~4호 · 묶음추 20~30호 · 청갯지렁이·홍갯지렁이",
+    "제주":"원투대 · 원줄 2~3호 · 묶음추 15~25호 · 갯지렁이"
+  },
+  gajami:{
+    "동해":"원투·선상 외줄대 · 합사 1.5~2호 · 가자미 3~4단 채비+봉돌 30~50호 · 청갯지렁이·홍갯지렁이",
+    "남해":"선상·원투대 · 합사 1~1.5호 · 편대/묶음추 20~30호 · 청갯지렁이"
+  },
+  yonggajami:{
+    "동해":"동해 선상대(H) · 합사 2호 · 다단 외줄채비+봉돌 60~100호 · 홍갯지렁이·오징어살"
+  },
+  jangdae:{
+    "서해":"원투·다운샷대 · 합사 1호 / 원줄 3호 · 묶음추 15~20호 · 청갯지렁이·4인치 웜",
+    "남해":"원투·루어대 · 합사 1호 · 묶음추 12~20호 · 청갯지렁이·웜"
+  },
+  bungjangeo:{
+    "서해":"원투대 2~3호 · 원줄 3~5호 · 묶음추 20~30호 / 외바늘 · 갯지렁이·오징어·고등어살",
+    "남해":"원투대 2~3호 · 원줄 3~5호 · 묶음추 15~25호 · 청갯지렁이·미꾸라지·오징어살",
+    "동해":"원투대 3호 · 원줄 4~5호 · 묶음추 25~35호 · 오징어살·꽁치살",
+    "제주":"원투대 3호 · 원줄 4~5호 · 묶음추 20~30호 · 고등어·오징어살"
+  },
+  gaetjangeo:{
+    "남해":"선상·원투대 3호 · 원줄 4~6호 / 와이어·나일론 6호 · 봉돌 25~40호 · 오징어·미꾸라지",
+    "서해":"원투대 3호 · 원줄 4~6호 · 봉돌 25~35호 · 청갯지렁이·오징어"
+  },
+  chamhongeo:{
+    "서해":"선상 중량대(H) · 합사 3~4호 · 외줄채비+봉돌 80~120호 · 고등어·전어살",
+    "남해":"선상 중량대(H) · 합사 3~4호 · 외줄채비+봉돌 80~120호 · 오징어·고등어살"
+  },
+  daegu:{
+    "동해":"지깅대(MH~H) · 합사 2~3호 / 리더 8~10호 · 메탈지그 150~250g · 어시스트훅 2단",
+    "서해":"선상 외줄·지깅대 · 합사 2~3호 · 메탈지그 120~180g / 봉돌 80~100호 · 꼴뚜기·지그",
+    "남해":"지깅대 · 합사 2~3호 · 메탈지그 150~200g"
+  },
+  jukkumi:{
+    "서해":"쭈꾸미 전용대(8:2~9:1) · 합사 0.6~0.8호 · 봉돌 8~14호(조류 셈 16~20호) · 에기+애자 2단 직결/가지채비",
+    "남해":"쭈꾸미 전용대 · 합사 0.6~0.8호 · 봉돌 6~12호 · 수평에기+애자 · 8:2 액션"
+  },
+  gapojing:{
+    "서해":"갑오징어 전용대(8:2~9:1) · 합사 0.6~1호 · 봉돌 10~18호(조류 셈 20호) · 가지채비 에기 2.5~3.0호",
+    "남해":"갑오징어 전용대 · 합사 0.6~0.8호 · 봉돌 8~14호 · 에기 2.5~3.0호·다운샷 가지채비"
+  },
+  muni:{
+    "남해":"에깅대(ML~M 8.3~8.6ft) · PE 0.6~0.8호 / 리더 2~2.5호 · 에기 3.0~3.5호(가을 3.0, 봄 3.5)",
+    "제주":"에깅대(M 8.6ft) · PE 0.6~0.8호 / 리더 2.5~3호 · 에기 3.5호(딥·슈퍼샬로우 병행)",
+    "동해":"에깅대(ML~M) · PE 0.6호 / 리더 2호 · 에기 2.5~3.5호"
+  },
+  salojing:{
+    "동해":"오징어 선상대 / 이카메탈 · 합사 0.8~1호 · 이카메탈 15~25호 / 다단 카드채비 · 슷테",
+    "남해":"이카메탈대 · 합사 0.6~0.8호 · 메탈 12~20호 + 에기/슷테",
+    "제주":"이카메탈·선상대 · 합사 0.6~0.8호 · 메탈 12~20호 + 슷테"
+  },
+  hanchi:{
+    "제주":"한치 이카메탈대 · PE 0.6~0.8호 / 리더 2.5~3호 · 메탈 15~25호 + 옵파이슷테 2단(야광·적녹)",
+    "남해":"이카메탈대 · PE 0.6~0.8호 · 메탈 15~20호 + 슷테 2단"
+  },
+  nakji:{
+    "서해":"원투·워킹대(M) · 합사 1.5~2호 · 낙지봉돌 15~25호 / 애자 · 게·바지락 미끼",
+    "남해":"워킹 루어·원투대 · 합사 1.5~2호 · 낙지애자·봉돌 10~20호 · 게 미끼",
+    "제주":"워킹·원투대 · 합사 1.5호 · 에기·낙지채비"
+  },
+  chammuneo:{
+    "남해":"문어 전용대(M~H) · 합사 2~3호 / 리더 6~8호 · 봉돌 16~25호 · 문어에기 2개+반짝이",
+    "서해":"문어 전용대(H) · 합사 2~3호 · 봉돌 20~35호 · 문어에기 2개(빨강·야광)",
+    "동해":"문어·지깅대 · 합사 2~3호 · 봉돌 20~30호 · 문어에기·왕눈이",
+    "제주":"문어대 · 합사 2~3호 · 봉돌 20~30호 · 문어에기"
+  },
+  daemuneo:{
+    "동해":"대문어 전용대(H~XH) · 합사 4~5호 · 봉돌 40~80호 · 대형 문어에기/생미끼(양미리·도루묵)"
+  },
+  galchi:{
+    "남해":"텐야·지깅대 / 선상 갈치대 · 합사 1.5~2호 / 와이어 리더 · 텐야 40~50호 / 메탈지그 120~160g / 카드채비 · 꽁치살",
+    "제주":"갈치 선상대 · 합사 2~3호 / 기둥줄 12~16호 · 봉돌 100~150호(심해) / 다단 8~10단 · 꽁치·오징어",
+    "서해":"풀치·갈치 루어대(ML~M) · 합사 0.8~1.2호 · 텐야 30~40호 / 케미 지그헤드 10~20g · 꽁치살·웜"
+  },
+  bangeo:{
+    "제주":"지깅대(MH~H) · PE 4~5호 / 쇼크리더 80~100lb · 메탈지그 200~300g / 12000~14000번 릴",
+    "동해":"지깅대(MH~H) · PE 3~4호 / 리더 60~80lb · 메탈지그 180~250g",
+    "남해":"지깅대(MH) · PE 3~4호 / 리더 60~80lb · 메탈지그 150~220g"
+  },
+  busiri:{
+    "제주":"캐스팅·지깅대(H) · PE 4~6호 / 리더 80~120lb · 펜슬·포퍼 160~200mm / 메탈 180~250g",
+    "남해":"지깅·캐스팅대(MH~H) · PE 3~5호 / 리더 60~100lb · 메탈 150~220g / 펜슬 140~180mm",
+    "동해":"지깅대(MH~H) · PE 3~4호 / 리더 60~80lb · 메탈 150~220g"
+  },
+  godeungeo:{
+    "남해":"방파제 루어·민장대 · 원줄 1.5~2호 · 카드채비(바늘 5~7호)+밑밥통 · 크릴·밑밥",
+    "동해":"방파제 카드채비 · 원줄 1.5~2호 · 카드채비 6~8호 / 메탈지그 10~20g · 크릴",
+    "제주":"방파제 카드채비 · 원줄 2호 · 카드채비 6~8호 / 소형 지그 · 크릴",
+    "서해":"방파제 카드채비 · 원줄 1.5~2호 · 카드채비 5~7호 · 크릴·밑밥"
+  },
+  jeongaengi:{
+    "남해":"아징대(UL) · 에스테르 0.3~0.4호 / 리더 0.8~1호 · 지그헤드 0.6~1.8g · 1.5~2인치 웜",
+    "동해":"아징대(UL) · 에스테르 0.3~0.4호 · 지그헤드 0.8~2g · 웜·카드채비",
+    "제주":"아징·라이트루어대 · PE 0.3~0.4호 · 지그헤드 1~3g · 웜"
+  },
+  samchi:{
+    "서해":"삼치 루어대(M~MH 8ft+) · 합사 1.2~1.5호 / 리더 5~6호 · 메탈지그 30~60g · 고속 리트리브",
+    "남해":"루어대(M~MH) · 합사 1.2~1.5호 / 리더 5~6호 · 메탈지그 30~60g / 미노우 120mm",
+    "동해":"루어·지깅대(M~MH) · 합사 1.5~2호 / 리더 6~8호 · 메탈지그 40~80g",
+    "제주":"지깅·캐스팅대(MH) · 합사 2~2.5호 / 리더 8호 · 메탈 60~100g / 미노우"
+  },
+  nongeo:{
+    "서해":"농어 루어대(M 9ft) · 합사 1.2~1.5호 / 리더 5~6호 · 미노우 120mm / 바이브 20~28g / 웜",
+    "남해":"농어 루어대(M~MH) · 합사 1.5호 / 리더 6호 · 플로팅·싱킹 미노우 120~140mm",
+    "동해":"서프·농어대(M) · 합사 1.2~1.5호 · 미노우·메탈지그 30~40g",
+    "제주":"농어·갯바위 루어대(MH) · 합사 1.5~2호 / 리더 6~8호 · 미노우 140mm"
+  },
+  mineo:{
+    "서해":"민어 선상대(MH) · 합사 2~3호 / 목줄 6~8호 · 봉돌 40~60호 · 외줄채비 · 생미끼(새우·망둥어·오징어)",
+    "남해":"민어 선상대 · 합사 2~3호 / 목줄 6~8호 · 봉돌 40~60호 · 생미끼(전갱이·새우)"
+  },
+  chamjogi:{
+    "서해":"라이트 선상대 · 합사 0.8~1호 · 편대/2단 카드채비+봉돌 15~25호 · 오징어·갯지렁이",
+    "남해":"라이트 선상대 · 합사 0.8~1호 · 카드채비+봉돌 15~20호 · 갯지렁이·새우"
+  },
+  jeoneo:{
+    "서해":"방파제 카드·민장대 · 원줄 1.5~2호 · 전어 카드채비(5~6호)+밑밥통 · 크릴·밑밥",
+    "남해":"방파제 카드채비 · 원줄 1.5호 · 카드채비 5~6호 · 크릴·밑밥",
+    "제주":"방파제 카드채비 · 원줄 1.5호 · 카드채비 5~6호 · 크릴"
+  },
+  hakkkong:{
+    "동해":"민장대 4.5~5.4m / 릴찌대 · 원줄 1~1.5호 / 목줄 0.6~0.8호 · 학꽁치 전용 찌·바늘 3~4호 · 크릴",
+    "남해":"릴찌·민장대 · 원줄 1.2~1.5호 / 목줄 0.8호 · 학꽁치 전용 채비 · 크릴",
+    "제주":"릴찌·민장대 · 원줄 1.5호 / 목줄 0.8~1호 · 전용 찌채비 · 크릴"
+  },
+  imyeonsu:{
+    "동해":"릴찌·원투대 · 원줄 2~3호 / 목줄 1.5~2호 · 구멍찌 0.5~1호 또는 카드채비 · 크릴·갯지렁이"
+  },
+  maljwichi:{
+    "남해":"방파제·선상 라이트대 · 합사 0.8~1호 · 쥐치 전용 3단 카드(바늘 4~5호)+봉돌 10~20호 · 깐새우·갯지렁이",
+    "동해":"방파제·선상 라이트대 · 합사 0.8~1호 · 전용 3단 채비+봉돌 15~25호 · 갯지렁이·오징어",
+    "제주":"라이트 선상대 · 합사 1호 · 전용 카드채비 · 깐새우·크릴",
+    "서해":"방파제 라이트대 · 합사 0.8~1호 · 카드채비 · 갯지렁이·크릴"
   }
+};
+
+function buildTackleHtml(sp, curRegion) {
+  const map = TACKLE_BY_REGION[sp.id];
+  if (!map) return "";
+  const regs = Object.keys(map);
+  if (!regs.length) return "";
+  // Put current port's region first
+  const ordered = [];
+  if (map[curRegion]) ordered.push(curRegion);
+  regs.forEach(r => { if (r !== curRegion) ordered.push(r); });
+  const rows = ordered.map(r => {
+    const isCur = r === curRegion;
+    return `<div class="sp-tackle-row"><span class="sp-reg-tag ${isCur ? "cur" : ""}">${r}${isCur ? " 추천" : ""}</span>${map[r]}</div>`;
+  }).join("");
+  return `<div class="sp-tackle"><div class="sp-tackle-head"><span>🎣 지역별 필요 채비</span><span>${map[curRegion] ? curRegion + " 기준 우선 표시" : "해역별 비교"}</span></div>${rows}</div>`;
+}
+
+const SPECIES_DATA = [
+  // ── 돔류 ──
+  {id:"gamseong",emoji:"🎣",name:"감성돔",sub:"감시·감생이",kw:"감성돔 감시 감생이 돔 갯바위",regions:["서해","남해","동해","제주"],temp:[10,24],bestTemp:[16,22],cur:[25,78],seasons:[1,2,3,4,9,10,11,12],peak:[10,11,12,1],minSize:"25cm",ban:{start:"05-01",end:"05-31",label:"5.1~5.31"},tip:"사는·죽는 물때 선호 · 10℃ 아래면 깊은 곳 공략"},
+  {id:"chamdom",emoji:"🐠",name:"참돔",sub:"타이라바",kw:"참돔 돔 타이라바 선상",regions:["서해","남해","제주"],temp:[15,25],bestTemp:[18,24],cur:[55,95],seasons:[4,5,6,7,8,9,10,11],peak:[5,6,9,10],minSize:"24cm",ban:null,tip:"조류 소통 좋은 사리~중물 선호 · 15℃ 아래 입질 둔화"},
+  {id:"benge",emoji:"🐠",name:"벵에돔",sub:"긴꼬리벵에돔",kw:"벵에돔 벵에 긴꼬리 돔 갯바위",regions:["남해","제주","동해"],temp:[16,26],bestTemp:[18,24],cur:[25,85],seasons:[4,5,6,7,8,9,10,11,12],peak:[6,7,8,9,10],minSize:null,ban:null,tip:"따뜻한 수온 선호 · 물때보다 포인트·수온 영향이 큼"},
+  {id:"doldom",emoji:"🐠",name:"돌돔",sub:"줄돔",kw:"돌돔 줄돔 돔 원투 갯바위",regions:["남해","제주","동해"],temp:[17,26],bestTemp:[20,25],cur:[40,90],seasons:[5,6,7,8,9,10,11],peak:[7,8,9,10],minSize:"24cm",ban:null,tip:"수온 20℃+ 활발 · 조류 소통 좋은 갯바위·여밭"},
+  {id:"ssangdom",emoji:"🐠",name:"능성어",sub:"다금바리 사촌",kw:"능성어 구문쟁이 지깅",regions:["남해","제주"],temp:[16,25],bestTemp:[19,24],cur:[40,88],seasons:[5,6,7,8,9,10,11],peak:[6,7,8,9,10],minSize:null,ban:null,tip:"심해 암초·여밭 지깅/외줄 대상어"},
+  {id:"hwangdom",emoji:"🐠",name:"황돔",sub:"황볼락",kw:"황돔 돔 선상",regions:["남해","제주"],temp:[15,24],bestTemp:[18,23],cur:[35,85],seasons:[4,5,6,7,8,9,10,11],peak:[5,6,9,10],minSize:null,ban:null,tip:"모래·펄 섞인 깊은 수심 바닥층 공략"},
+  {id:"okdom",emoji:"🐠",name:"옥돔",sub:"제주 옥돔",kw:"옥돔 제주 선상",regions:["제주","남해"],temp:[16,25],bestTemp:[18,24],cur:[20,75],seasons:[1,2,3,4,5,6,9,10,11,12],peak:[10,11,12,1,2],minSize:null,ban:{start:"07-21",end:"08-20",label:"7.21~8.20"},tip:"제주·남해 먼바다 깊은 모래층 공략"},
+  // ── 락피쉬·바닥어 ──
+  {id:"urock",emoji:"🐟",name:"우럭",sub:"조피볼락",kw:"우럭 조피볼락 락피쉬 선상 방파제",regions:["서해","남해","동해","제주"],temp:[10,22],bestTemp:[14,20],cur:[10,60],seasons:[1,2,3,4,5,6,7,8,9,10,11,12],peak:[5,6,10,11],minSize:"23cm",ban:null,tip:"추위에 강해 사계절 가능 · 사리보다 약~중물 선호"},
+  {id:"bollak",emoji:"🐟",name:"볼락",sub:"청볼락·황볼락",kw:"볼락 락피쉬 루어 밤낚시 방파제",regions:["남해","동해","제주"],temp:[12,20],bestTemp:[14,19],cur:[10,60],seasons:[11,12,1,2,3,4,5],peak:[12,1,2,3],minSize:"15cm",ban:null,tip:"겨울~봄 밤낚시 대표 · 조금~중물 약한 조류 유리"},
+  {id:"yeolgi",emoji:"🐟",name:"열기",sub:"불볼락",kw:"열기 불볼락 외줄 선상",regions:["남해","동해","제주"],temp:[10,18],bestTemp:[12,17],cur:[10,55],seasons:[11,12,1,2,3,4,5],peak:[12,1,2,3],minSize:null,ban:null,tip:"겨울~봄 외줄낚시 인기 · 조금 전후 약한 물때 유리"},
+  {id:"noraemi",emoji:"🐟",name:"쥐노래미",sub:"놀래미·노래미",kw:"쥐노래미 놀래미 노래미 방파제 원투",regions:["서해","남해","동해","제주"],temp:[8,20],bestTemp:[12,18],cur:[15,65],seasons:[1,2,3,4,5,6,7,8,9,10],peak:[3,4,5,9,10],minSize:"20cm",ban:{start:"11-01",end:"12-31",label:"11.1~12.31"},tip:"암초대 생활낚시 · 11~12월 법정 금어기 주의"},
+  {id:"ssori",emoji:"🐟",name:"쏨뱅이",sub:"개볼락",kw:"쏨뱅이 개볼락 락피쉬 구멍치기",regions:["남해","동해","제주","서해"],temp:[10,22],bestTemp:[13,20],cur:[10,65],seasons:[1,2,3,4,5,6,7,8,9,10,11,12],peak:[3,4,5,10,11],minSize:null,ban:null,tip:"테트라포드 구멍치기·바닥층 연중 대상어"},
+  {id:"gwangeo",emoji:"🐟",name:"광어",sub:"넙치",kw:"광어 넙치 다운샷 루어 선상",regions:["서해","남해","동해","제주"],temp:[12,25],bestTemp:[18,24],cur:[30,78],seasons:[5,6,7,8,9,10,11],peak:[6,7,8,9,10],minSize:"35cm",ban:null,tip:"바닥층 공략 · 초들물~적당한 조류 흐름이 유리"},
+  {id:"dodari",emoji:"🐟",name:"문치가자미",sub:"도다리",kw:"문치가자미 도다리 가자미 원투 선상",regions:["서해","남해","동해","제주"],temp:[7,18],bestTemp:[10,16],cur:[15,65],seasons:[2,3,4,5,6,9,10,11],peak:[2,3,4,5],minSize:"20cm",ban:{start:"12-01",end:"01-31",label:"12.1~1.31"},tip:"봄철 도다리 원투·선상 인기 · 12~1월 금어기"},
+  {id:"gajami",emoji:"🐟",name:"참가자미",sub:"가자미",kw:"참가자미 가자미 동해 원투 선상",regions:["동해","남해"],temp:[7,17],bestTemp:[10,15],cur:[15,65],seasons:[1,2,3,4,5,6,9,10,11,12],peak:[1,2,3,4,11,12],minSize:"20cm",ban:null,tip:"동해 겨울~봄 방파제 원투·선상 대표 어종"},
+  {id:"yonggajami",emoji:"🐟",name:"용가자미",sub:"가자미",kw:"용가자미 가자미 동해 선상",regions:["동해"],temp:[6,16],bestTemp:[9,14],cur:[15,65],seasons:[1,2,3,4,5,10,11,12],peak:[11,12,1,2,3],minSize:"20cm",ban:null,tip:"동해 찬 수온대 깊은 모래층 공략"},
+  {id:"jangdae",emoji:"🐟",name:"양태",sub:"장대",kw:"양태 장대 원투 바닥",regions:["서해","남해"],temp:[14,24],bestTemp:[18,23],cur:[20,70],seasons:[5,6,7,8,9,10],peak:[6,7,8,9],minSize:null,ban:null,tip:"모래 바닥 서식 · 여름철 원투·다운샷 손님고기"},
+  {id:"bungjangeo",emoji:"🐟",name:"붕장어",sub:"아나고",kw:"붕장어 아나고 장어 원투 밤낚시",regions:["서해","남해","동해","제주"],temp:[10,24],bestTemp:[14,21],cur:[15,65],seasons:[1,2,3,4,5,6,7,8,9,10,11,12],peak:[4,5,6,9,10,11],minSize:"35cm",ban:null,tip:"해질녘~야간 원투낚시 대표 · 물때 영향 적음"},
+  {id:"gaetjangeo",emoji:"🐟",name:"갯장어",sub:"하모",kw:"갯장어 하모 장어",regions:["남해","서해"],temp:[18,26],bestTemp:[20,25],cur:[25,75],seasons:[5,6,7,8,9,10],peak:[6,7,8,9],minSize:"40cm",ban:null,tip:"여름 남해 야간 원투·선상 대상어"},
+  {id:"chamhongeo",emoji:"🐟",name:"참홍어",sub:"홍어",kw:"참홍어 홍어",regions:["서해","남해"],temp:[8,18],bestTemp:[10,16],cur:[20,70],seasons:[1,2,3,4,5,8,9,10,11,12],peak:[10,11,12,1,2],minSize:"체반폭 42cm",ban:{start:"06-01",end:"07-15",label:"6.1~7.15"},tip:"6월~7월 중순 금어기 · 겨울~초봄 깊은 펄 바닥"},
+  {id:"daegu",emoji:"🐟",name:"대구",sub:"동해·서해 대구",kw:"대구 지깅 선상 겨울",regions:["동해","서해","남해"],temp:[4,14],bestTemp:[6,12],cur:[20,75],seasons:[3,4,5,6,9,10,11,12,1],peak:[11,12,1,3],minSize:"35cm",ban:{start:"01-16",end:"02-15",label:"1.16~2.15"},tip:"저수온 심해 지깅 · 1.16~2.15 법정 금어기"},
+  // ── 두족류 ──
+  {id:"jukkumi",emoji:"🐙",name:"주꾸미",sub:"쭈꾸미",kw:"주꾸미 쭈꾸미 쭈갑 에깅 선상",regions:["서해","남해"],temp:[13,20],bestTemp:[14,19],cur:[10,55],seasons:[1,2,3,4,9,10,11,12],peak:[9,10,11],minSize:null,ban:{start:"05-11",end:"08-31",label:"5.11~8.31"},tip:"조금 전후 약한 물때 유리 · 바닥 수온 15℃ 안팎 피크"},
+  {id:"gapojing",emoji:"🦑",name:"갑오징어",sub:"쭈갑",kw:"갑오징어 갑이 쭈갑 에깅 선상",regions:["서해","남해"],temp:[12,20],bestTemp:[12,18],cur:[28,68],seasons:[3,4,5,6,9,10,11],peak:[4,5,10,11],minSize:null,ban:null,tip:"봄(4~6월)·가을(10~11월) 적당한 조류 흐름 선호"},
+  {id:"muni",emoji:"🦑",name:"무늬오징어",sub:"흰오징어·에깅",kw:"무늬오징어 흰오징어 에깅 오징어",regions:["남해","제주","동해"],temp:[18,26],bestTemp:[18,23],cur:[30,78],seasons:[4,5,6,7,8,9,10,11],peak:[9,10,11],minSize:null,ban:null,tip:"따뜻한 물(18℃+) 선호 · 15℃ 미만이면 활성 급감"},
+  {id:"salojing",emoji:"🦑",name:"살오징어",sub:"총알오징어·한치류",kw:"살오징어 오징어 피싱 동해 선상",regions:["동해","남해","제주"],temp:[14,23],bestTemp:[16,21],cur:[30,80],seasons:[6,7,8,9,10,11,12,1],peak:[9,10,11,12],minSize:"외투장 15cm",ban:{start:"04-01",end:"05-31",label:"4.1~5.31"},tip:"4~5월 금어기 · 야간 집어등 선상낚시 대표"},
+  {id:"hanchi",emoji:"🦑",name:"한치",sub:"창꼴뚜기",kw:"한치 오징어 이카메탈 야간 선상",regions:["제주","남해"],temp:[19,27],bestTemp:[21,25],cur:[30,80],seasons:[5,6,7,8,9,10],peak:[6,7,8,9],minSize:null,ban:null,tip:"초여름~초가을 제주·남해 야간 이카메탈 대표"},
+  {id:"nakji",emoji:"🐙",name:"낙지",sub:"세발낙지",kw:"낙지 세발낙지 워킹 해루질",regions:["서해","남해","제주"],temp:[12,24],bestTemp:[15,21],cur:[10,60],seasons:[1,2,3,4,5,7,8,9,10,11,12],peak:[9,10,11,3,4],minSize:null,ban:{start:"06-01",end:"06-30",label:"6.1~6.30"},tip:"6월 전국 금어기(지역별 별도 고시 확인 필수)"},
+  {id:"chammuneo",emoji:"🐙",name:"참문어",sub:"돌문어·피문어",kw:"참문어 돌문어 문어 에깅 선상",regions:["남해","서해","동해","제주"],temp:[15,26],bestTemp:[18,24],cur:[15,65],seasons:[7,8,9,10,11],peak:[7,8,9,10],minSize:null,ban:{start:"05-16",end:"06-30",label:"5.16~6.30"},tip:"5.16~6.30 금어기 · 조금~중물 약한 조류 유리"},
+  {id:"daemuneo",emoji:"🐙",name:"대문어",sub:"동해 문어",kw:"대문어 문어 동해 피문어",regions:["동해"],temp:[7,16],bestTemp:[9,14],cur:[15,65],seasons:[1,2,3,4,5,6,10,11,12],peak:[11,12,1,2,3],minSize:"600g 이하",ban:null,tip:"동해 저수온기 대형 문어 · 600g 이하 방생"},
+  // ── 회유어·등푸른생선·대물 ──
+  {id:"galchi",emoji:"🐟",name:"갈치",sub:"풀치",kw:"갈치 풀치 야간 선상 텐야",regions:["남해","제주","서해"],temp:[18,26],bestTemp:[20,24],cur:[45,92],seasons:[6,7,8,9,10,11,12],peak:[8,9,10,11],minSize:"항문장 18cm",ban:{start:"07-01",end:"07-31",label:"7.1~7.31(33°이북)"},tip:"야간 중·상층 회유 · 21~23℃ 어장 활성 최고"},
+  {id:"bangeo",emoji:"🐟",name:"방어",sub:"대방어·부시리",kw:"방어 대방어 지깅 겨울 제주",regions:["제주","동해","남해"],temp:[15,22],bestTemp:[15,20],cur:[55,98],seasons:[10,11,12,1,2,3],peak:[11,12,1,2],minSize:"30cm",ban:null,tip:"겨울철 제주·동해남부 대표 · 강한 조류 소통 유리"},
+  {id:"busiri",emoji:"🐟",name:"부시리",sub:"히라스",kw:"부시리 히라스 지깅 캐스팅 대물",regions:["제주","남해","동해"],temp:[18,25],bestTemp:[19,23],cur:[55,98],seasons:[4,5,6,7,8,9,10,11],peak:[5,6,9,10],minSize:null,ban:null,tip:"파도·조류가 강한 여밭·먼바다 지깅/파핑"},
+  {id:"godeungeo",emoji:"🐟",name:"고등어",sub:"생활낚시",kw:"고등어 생활낚시 카드채비 방파제",regions:["남해","동해","제주","서해"],temp:[14,24],bestTemp:[16,22],cur:[30,85],seasons:[7,8,9,10,11,12],peak:[8,9,10,11],minSize:"21cm",ban:null,tip:"4~6월 중 1개월 금어기(해수부 고시) 출조 전 확인"},
+  {id:"jeongaengi",emoji:"🐟",name:"전갱이",sub:"아징",kw:"전갱이 아징 메가아징 생활낚시",regions:["남해","동해","제주"],temp:[14,25],bestTemp:[16,22],cur:[25,80],seasons:[5,6,7,8,9,10,11,12],peak:[7,8,9,10,11],minSize:null,ban:null,tip:"방파제 야간 가로등 아징 대표 · 떼로 회유"},
+  {id:"samchi",emoji:"🐟",name:"삼치",sub:"대삼치",kw:"삼치 대삼치 루어 선상 캐스팅",regions:["서해","남해","동해","제주"],temp:[17,25],bestTemp:[18,23],cur:[45,92],seasons:[7,8,9,10,11,12],peak:[9,10,11],minSize:null,ban:{start:"05-01",end:"05-31",label:"5.1~5.31"},tip:"5월 금어기 · 가을철 표층 루어·지깅 피크"},
+  {id:"nongeo",emoji:"🐟",name:"농어",sub:"따오기·점농어",kw:"농어 루어 기수 따오기 점농어",regions:["서해","남해","제주","동해"],temp:[15,25],bestTemp:[18,24],cur:[45,92],seasons:[5,6,7,8,9,10,11,12],peak:[6,7,8,9,10],minSize:"30cm",ban:null,tip:"중들물~중썰물·물돌이·기수역 루어 유리"},
+  {id:"mineo",emoji:"🐟",name:"민어",sub:"대물",kw:"민어 생미끼 선상 여름",regions:["서해","남해"],temp:[18,26],bestTemp:[20,25],cur:[35,82],seasons:[6,7,8,9,10],peak:[7,8,9],minSize:"33cm",ban:null,tip:"한여름 서남해 대표 대물 · 깊은 뻘·골 공략"},
+  {id:"chamjogi",emoji:"🐟",name:"참조기",sub:"조기·백조기",kw:"참조기 백조기 조기 수조기 보구치",regions:["서해","남해"],temp:[16,25],bestTemp:[18,23],cur:[25,75],seasons:[8,9,10,11],peak:[8,9,10],minSize:"15cm",ban:{start:"07-01",end:"07-31",label:"7.1~7.31"},tip:"7월 금어기 · 여름~가을 서해 생활 선상 인기"},
+  // ── 방파제·생활낚시 ──
+  {id:"jeoneo",emoji:"🐟",name:"전어",sub:"가을 전어",kw:"전어 방파제 카드채비",regions:["서해","남해","제주"],temp:[14,24],bestTemp:[16,22],cur:[25,75],seasons:[8,9,10,11],peak:[9,10,11],minSize:null,ban:{start:"05-01",end:"07-15",label:"5.1~7.15(강원·경북 제외)"},tip:"가을 방파제 카드채비 인기 · 5~7월 중순 금어기"},
+  {id:"hakkkong",emoji:"🐟",name:"학꽁치",sub:"방파제",kw:"학꽁치 학공치 방파제 동해 남해",regions:["동해","남해","제주"],temp:[10,19],bestTemp:[12,17],cur:[20,70],seasons:[10,11,12,1,2,3],peak:[11,12,1,2],minSize:null,ban:null,tip:"가을~겨울 방파제 표층 잔잔한 날 유리"},
+  {id:"imyeonsu",emoji:"🐟",name:"임연수어",sub:"동해 방파제",kw:"임연수어 임연수 동해 방파제",regions:["동해"],temp:[7,16],bestTemp:[9,14],cur:[20,75],seasons:[11,12,1,2,3,4],peak:[12,1,2,3],minSize:null,ban:null,tip:"겨울~봄 동해안 방파제 대표 생활낚시"},
+  {id:"maljwichi",emoji:"🐟",name:"말쥐치",sub:"쥐치",kw:"말쥐치 쥐치 방파제 선상",regions:["남해","동해","제주","서해"],temp:[14,23],bestTemp:[16,21],cur:[20,70],seasons:[8,9,10,11,12],peak:[9,10,11],minSize:"18cm",ban:{start:"05-01",end:"07-31",label:"5.1~7.31"},tip:"5~7월 금어기 · 가을 방파제 손님고기"}
 ];
 
 let speciesMode = "region";
+let hideBannedSpecies = false;
+let speciesQuery = "";
+let speciesShowAll = false;
 let expandedSpeciesId = null;
 let lastWxCtx = null;
 
 function isSpeciesBanned(sp, dateObj, port) {
   if (!sp.ban) return false;
   if (sp.id === "galchi" && port && port.lat < 33) return false;
+  if (sp.id === "jeoneo" && port && port.region === "동해") return false;
   const mmdd = String(dateObj.getMonth() + 1).padStart(2, "0") + "-" + String(dateObj.getDate()).padStart(2, "0");
+  // Handle cross-year bans like 12-01 ~ 01-31
+  if (sp.ban.start > sp.ban.end) {
+    return mmdd >= sp.ban.start || mmdd <= sp.ban.end;
+  }
   return mmdd >= sp.ban.start && mmdd <= sp.ban.end;
 }
 
@@ -626,25 +841,53 @@ function evalSpeciesForDay(sp, dateObj, port, opts) {
 
 function renderSpeciesPanel() {
   const listEl = $("speciesList");
+  const moreBtn = $("spMoreBtn");
   if (!listEl) return;
   const port = activePort;
   const is7 = port.mode === 7 || port.system === "7";
   const today = new Date();
   const ctx = lastWxCtx || { ws: null, wg: null, wh: null, sst: null, daily: [] };
-  const items = SPECIES_DATA
-    .filter(sp => speciesMode === "all" || sp.regions.includes(port.region || "서해"))
+  const q = speciesQuery.trim().toLowerCase();
+
+  let items = SPECIES_DATA
+    .filter(sp => {
+      if (q) {
+        const hay = `${sp.name} ${sp.sub || ""} ${sp.kw || ""} ${(sp.regions || []).join(" ")}`.toLowerCase();
+        return hay.includes(q);
+      }
+      return speciesMode === "all" || sp.regions.includes(port.region || "서해");
+    })
     .map(sp => ({ sp, ev: evalSpeciesForDay(sp, today, port, ctx) }))
+    .filter(x => !hideBannedSpecies || x.ev.grade !== "금어기")
     .sort((a, b) => {
       if (a.ev.grade === "금어기" && b.ev.grade !== "금어기") return 1;
       if (b.ev.grade === "금어기" && a.ev.grade !== "금어기") return -1;
       return b.ev.score - a.ev.score;
     });
 
-  $("spNote").textContent = `${port.region || "해역"} · ${ctx.sst != null ? "수온 " + ctx.sst.toFixed(1) + "°" : "물때·시즌 기준"}`;
-  $("spModeRegion").classList.toggle("active", speciesMode === "region");
-  $("spModeAll").classList.toggle("active", speciesMode === "all");
+  $("spNote").textContent = `${q ? "검색 " + items.length + "종" : (port.region || "해역") + " · " + items.length + "종"} · ${ctx.sst != null ? "수온 " + ctx.sst.toFixed(1) + "°" : "물때·시즌 기준"}`;
+  $("spModeRegion").classList.toggle("active", !q && speciesMode === "region");
+  $("spModeAll").classList.toggle("active", !q && speciesMode === "all");
+  $("spModeAll").textContent = `전체 ${SPECIES_DATA.length}어종`;
+  $("spHideBan").classList.toggle("active", hideBannedSpecies);
 
-  listEl.innerHTML = items.map(({ sp, ev }) => {
+  const visibleLimit = (q || speciesShowAll) ? items.length : 10;
+  const shown = items.slice(0, visibleLimit);
+  if (moreBtn) {
+    if (!q && items.length > 10) {
+      moreBtn.classList.remove("hide");
+      moreBtn.textContent = speciesShowAll ? "접기 (상위 10종만 보기)" : `나머지 ${items.length - 10}개 어종 더 보기 (총 ${items.length}종)`;
+    } else {
+      moreBtn.classList.add("hide");
+    }
+  }
+
+  if (!shown.length) {
+    listEl.innerHTML = `<div class="disclaimer" style="text-align:center;padding:12px 0;">"${q}" 검색 결과가 없어요. 다른 이름으로 검색해 보세요.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = shown.map(({ sp, ev }) => {
     const isOpen = expandedSpeciesId === sp.id;
     const banTag = sp.ban ? `<span class="sp-meta ban">금어 ${sp.ban.label}</span>` : "";
     const sizeTag = sp.minSize ? `<span class="sp-meta">금지체장 ${sp.minSize}</span>` : "";
@@ -670,7 +913,9 @@ function renderSpeciesPanel() {
           <span class="sp-day-g" style="background:${dev.color};">${dev.short}</span>
         </div>`);
       }
+      const tackleHtml = buildTackleHtml(sp, port.region || "서해");
       weekHtml = `<div class="sp-week">${days.join("")}</div>
+        ${tackleHtml}
         <div class="sp-detail-note">적정 수온 ${sp.temp[0]}~${sp.temp[1]}℃ · ${sp.tip}</div>`;
     }
     return `<div class="sp-item ${isOpen ? "open" : ""}" data-sp="${sp.id}">
@@ -943,8 +1188,21 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   };
 });
 
-$("spModeRegion").onclick = () => { speciesMode = "region"; renderSpeciesPanel(); };
-$("spModeAll").onclick = () => { speciesMode = "all"; renderSpeciesPanel(); };
+$("spSearch").addEventListener("input", () => {
+  speciesQuery = $("spSearch").value;
+  $("spSearchClear").style.display = speciesQuery ? "block" : "none";
+  renderSpeciesPanel();
+});
+$("spSearchClear").onclick = () => {
+  speciesQuery = "";
+  $("spSearch").value = "";
+  $("spSearchClear").style.display = "none";
+  renderSpeciesPanel();
+};
+$("spModeRegion").onclick = () => { speciesMode = "region"; speciesQuery = ""; $("spSearch").value = ""; $("spSearchClear").style.display = "none"; speciesShowAll = false; renderSpeciesPanel(); };
+$("spModeAll").onclick = () => { speciesMode = "all"; speciesQuery = ""; $("spSearch").value = ""; $("spSearchClear").style.display = "none"; speciesShowAll = true; renderSpeciesPanel(); };
+$("spHideBan").onclick = () => { hideBannedSpecies = !hideBannedSpecies; renderSpeciesPanel(); };
+$("spMoreBtn").onclick = () => { speciesShowAll = !speciesShowAll; renderSpeciesPanel(); };
 $("refreshBtn").onclick = () => { renderTodayTide(); renderSpeciesPanel(); fetchLiveWeather(activePort); };
 
 const ptrBar = $("ptrBar"), ptrText = $("ptrText");
