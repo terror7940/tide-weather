@@ -1,4 +1,4 @@
-const CACHE_NAME = "tide-weather-pwa-v1";
+const CACHE_NAME = "tide-weather-pwa-v2";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -27,6 +27,17 @@ self.addEventListener("fetch", (event) => {
   if (url.includes("open-meteo.com")) {
     event.respondWith(
       fetch(event.request).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+  // Network-first for HTML so installed PWAs pick up updates right away
+  if (event.request.mode === "navigate" || url.endsWith("/index.html") || url.endsWith("/")) {
+    event.respondWith(
+      fetch(event.request).then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        return res;
+      }).catch(() => caches.match(event.request))
     );
     return;
   }

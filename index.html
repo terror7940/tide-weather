@@ -122,6 +122,27 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .map-link{text-decoration:none;font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:7px 11px;border-radius:10px;}
 .disclaimer{font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px;}
 .hide{display:none!important;}
+.sp-filters{display:flex;gap:6px;margin:8px 0 10px;}
+.sp-pill{border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-size:12px;font-weight:700;padding:6px 11px;border-radius:999px;cursor:pointer;}
+.sp-pill.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.sp-list{display:flex;flex-direction:column;gap:8px;}
+.sp-item{border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:10px 12px;cursor:pointer;transition:border-color .15s;}
+.sp-item.open{border-color:var(--accent);}
+.sp-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.sp-name{font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.sp-meta{font-size:10px;font-weight:700;color:var(--muted);background:var(--surface);border:1px solid var(--line);padding:2px 6px;border-radius:6px;}
+.sp-meta.ban{color:#c92a2a;border-color:#ffc9c9;background:#fff5f5;}
+@media (prefers-color-scheme:dark){.sp-meta.ban{background:#3b1616;border-color:#5c2020;color:#ff8787;}}
+.sp-badge{font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;white-space:nowrap;color:#fff;}
+.sp-track{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin:7px 0 5px;}
+.sp-fill{height:100%;border-radius:999px;transition:width .35s ease;}
+.sp-reason{font-size:11.5px;color:var(--muted);line-height:1.4;}
+.sp-week{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+.sp-day{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 2px;text-align:center;}
+.sp-day-d{font-size:10px;font-weight:700;color:var(--muted);}
+.sp-day-t{font-size:10px;font-weight:800;margin:2px 0;color:var(--ink);}
+.sp-day-g{font-size:9.5px;font-weight:800;color:#fff;border-radius:5px;padding:2px 0;display:block;}
+.sp-detail-note{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.45;}
 </style>
 </head>
 <body>
@@ -225,6 +246,19 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
         <a class="windy-btn" id="wWaves" target="_blank" rel="noopener">🌊 Windy 파고</a>
         <a class="windy-btn" id="wRain" target="_blank" rel="noopener">🌧 Windy 비</a>
       </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>🐟 어종별 오늘 낚시 지수</span>
+        <span class="card-note" id="spNote">날씨·물때 반영 중</span>
+      </div>
+      <div class="sp-filters">
+        <button class="sp-pill active" id="spModeRegion">이 해역 어종</button>
+        <button class="sp-pill" id="spModeAll">전체 10어종</button>
+      </div>
+      <div class="sp-list" id="speciesList"></div>
+      <div class="disclaimer">※ 표층 수온·바람/돌풍·파고·음력 물때·시즌·금어기(수산자원관리법 시행령) 기준 참고 지수예요. 누르면 7일치 날짜별 적합도가 펼쳐져요. 실제 조과는 포인트·채비·저층 수온에 따라 달라요.</div>
     </div>
 
     <div class="card">
@@ -395,13 +429,278 @@ function renderTodayTide() {
   $("wRain").href = `https://www.windy.com/-Rain-thunder-rain?rain,${activePort.lat},${activePort.lon},10`;
 }
 
+const SPECIES_DATA = [
+  {
+    id:"urock", emoji:"🐟", name:"우럭", sub:"조피볼락",
+    regions:["서해","남해","동해","제주"],
+    temp:[10,22], bestTemp:[14,20], cur:[10,60],
+    seasons:[1,2,3,4,5,6,7,8,9,10,11,12], peak:[5,6,10,11],
+    minSize:"23cm", ban:null,
+    tip:"추위에 강해 사계절 가능 · 사리보다 약~중물 선호"
+  },
+  {
+    id:"bollak", emoji:"🐟", name:"볼락", sub:"",
+    regions:["남해","동해","제주"],
+    temp:[12,20], bestTemp:[14,19], cur:[10,60],
+    seasons:[11,12,1,2,3,4,5], peak:[12,1,2,3],
+    minSize:"15cm", ban:null,
+    tip:"겨울~봄 밤낚시 대표 · 조금~중물 약한 조류 유리"
+  },
+  {
+    id:"gwangeo", emoji:"🐟", name:"광어", sub:"넙치",
+    regions:["서해","남해","동해","제주"],
+    temp:[12,25], bestTemp:[18,24], cur:[30,78],
+    seasons:[5,6,7,8,9,10,11], peak:[6,7,8,9,10],
+    minSize:"35cm", ban:null,
+    tip:"바닥층 공략 · 초들물~적당한 조류 흐름이 유리"
+  },
+  {
+    id:"gamseong", emoji:"🎣", name:"감성돔", sub:"",
+    regions:["서해","남해","동해","제주"],
+    temp:[10,24], bestTemp:[16,22], cur:[25,78],
+    seasons:[1,2,3,4,9,10,11,12], peak:[10,11,12,1],
+    minSize:"25cm", ban:{start:"05-01",end:"05-31",label:"5.1~5.31"},
+    tip:"사는·죽는 물때 선호 · 10℃ 아래면 깊은 곳 공략"
+  },
+  {
+    id:"chamdom", emoji:"🐠", name:"참돔", sub:"",
+    regions:["서해","남해","제주"],
+    temp:[15,25], bestTemp:[18,24], cur:[55,95],
+    seasons:[4,5,6,7,8,9,10,11], peak:[5,6,9,10],
+    minSize:"24cm", ban:null,
+    tip:"조류 소통 좋은 사리~중물 선호 · 15℃ 아래 입질 둔화"
+  },
+  {
+    id:"jukkumi", emoji:"🐙", name:"주꾸미", sub:"",
+    regions:["서해","남해"],
+    temp:[13,20], bestTemp:[14,19], cur:[10,55],
+    seasons:[1,2,3,4,9,10,11,12], peak:[9,10,11],
+    minSize:null, ban:{start:"05-11",end:"08-31",label:"5.11~8.31"},
+    tip:"조금 전후 약한 물때 유리 · 바닥 수온 15℃ 안팎 피크"
+  },
+  {
+    id:"gapojing", emoji:"🦑", name:"갑오징어", sub:"",
+    regions:["서해","남해"],
+    temp:[12,20], bestTemp:[12,18], cur:[28,68],
+    seasons:[3,4,5,6,9,10,11], peak:[4,5,10,11],
+    minSize:null, ban:null,
+    tip:"봄(4~6월)·가을(10~11월) 적당한 조류 흐름 선호"
+  },
+  {
+    id:"muni", emoji:"🦑", name:"무늬오징어", sub:"",
+    regions:["남해","제주","동해"],
+    temp:[18,26], bestTemp:[18,23], cur:[30,78],
+    seasons:[4,5,6,7,8,9,10,11], peak:[9,10,11],
+    minSize:null, ban:null,
+    tip:"따뜻한 물(18℃+) 선호 · 15℃ 미만이면 활성 급감"
+  },
+  {
+    id:"galchi", emoji:"🐟", name:"갈치", sub:"",
+    regions:["남해","제주","서해"],
+    temp:[18,26], bestTemp:[20,24], cur:[45,92],
+    seasons:[6,7,8,9,10,11,12], peak:[8,9,10,11],
+    minSize:"항문장 18cm", ban:{start:"07-01",end:"07-31",label:"7.1~7.31(33°이북)"},
+    tip:"야간 중·상층 회유 · 21~23℃ 어장 활성 최고"
+  },
+  {
+    id:"bangeo", emoji:"🐟", name:"방어", sub:"",
+    regions:["제주","동해","남해"],
+    temp:[15,22], bestTemp:[15,20], cur:[55,98],
+    seasons:[10,11,12,1,2,3], peak:[11,12,1,2],
+    minSize:"30cm", ban:null,
+    tip:"겨울철 제주·동해남부 대표 · 강한 조류 소통 유리"
+  }
+];
+
+let speciesMode = "region";
+let expandedSpeciesId = null;
+let lastWxCtx = null;
+
+function isSpeciesBanned(sp, dateObj, port) {
+  if (!sp.ban) return false;
+  if (sp.id === "galchi" && port && port.lat < 33) return false;
+  const mmdd = String(dateObj.getMonth() + 1).padStart(2, "0") + "-" + String(dateObj.getDate()).padStart(2, "0");
+  return mmdd >= sp.ban.start && mmdd <= sp.ban.end;
+}
+
+function evalSpeciesForDay(sp, dateObj, port, opts) {
+  // opts: { ws, wg, wh, sst } (may be null)
+  const banned = isSpeciesBanned(sp, dateObj, port);
+  if (banned) {
+    return { score: 0, grade: "금어기", color: "#862e2e", short: "금어", reason: `법정 금어기(${sp.ban.label}) — 포획·반출 금지` };
+  }
+  const td = tideForDate(dateObj);
+  const ws = opts && opts.ws != null ? opts.ws : null;
+  const wg = opts && opts.wg != null ? opts.wg : ws;
+  const wh = opts && opts.wh != null ? opts.wh : null;
+  const sst = opts && opts.sst != null ? opts.sst : null;
+
+  // Hard safety gate
+  if ((ws != null && ws >= 11) || (wg != null && wg >= 15) || (wh != null && wh >= 2.0)) {
+    const why = [];
+    if (ws != null && ws >= 11) why.push(`바람 ${ws.toFixed(1)}m/s`);
+    if (wg != null && wg >= 15) why.push(`돌풍 ${wg.toFixed(1)}m/s`);
+    if (wh != null && wh >= 2.0) why.push(`파고 ${wh.toFixed(1)}m`);
+    return { score: 15, grade: "위험", color: "#c92a2a", short: "위험", reason: `기상 위험 (${why.join(" · ")}) — 출조 자제` };
+  }
+
+  let score = 50;
+  const reasons = [];
+  const month = dateObj.getMonth() + 1;
+  const region = (port && port.region) || "서해";
+
+  // 1) Region fit (±10)
+  if (sp.regions.includes(region)) {
+    score += 6;
+  } else {
+    score -= 14;
+    reasons.push(`${region} 비주력`);
+  }
+
+  // 2) Season fit (±15)
+  if (sp.peak.includes(month)) {
+    score += 14;
+    reasons.push("제철");
+  } else if (sp.seasons.includes(month)) {
+    score += 4;
+  } else {
+    score -= 18;
+    reasons.push("비시즌");
+  }
+
+  // 3) Tide/current fit (±18)
+  const [cLo, cHi] = sp.cur;
+  if (td.cur_pct >= cLo && td.cur_pct <= cHi) {
+    score += 16;
+    reasons.push(`조류 적합(${td.cur_pct}%)`);
+  } else {
+    const dist = td.cur_pct < cLo ? cLo - td.cur_pct : td.cur_pct - cHi;
+    if (dist <= 16) {
+      score += 4;
+      reasons.push(`조류 무난(${td.cur_pct}%)`);
+    } else {
+      score -= 12;
+      reasons.push(td.cur_pct > cHi ? `조류 셈(${td.cur_pct}%)` : `조류 약함(${td.cur_pct}%)`);
+    }
+  }
+
+  // 4) Surface water temp fit (±18)
+  if (sst != null) {
+    const [tLo, tHi] = sp.temp;
+    const [bLo, bHi] = sp.bestTemp;
+    if (sst >= bLo && sst <= bHi) {
+      score += 18;
+      reasons.push(`수온 ${sst.toFixed(1)}° 최적`);
+    } else if (sst >= tLo && sst <= tHi) {
+      score += 9;
+      reasons.push(`수온 ${sst.toFixed(1)}° 적정`);
+    } else {
+      const td2 = sst < tLo ? tLo - sst : sst - tHi;
+      score -= Math.min(24, 10 + Math.round(td2 * 2));
+      reasons.push(sst < tLo ? `수온 ${sst.toFixed(1)}° 낮음` : `수온 ${sst.toFixed(1)}° 높음`);
+    }
+  }
+
+  // 5) Weather comfort (±10)
+  if (ws != null) {
+    if (ws <= 4.5 && (wh == null || wh < 0.8)) {
+      score += 10;
+      reasons.push("바다 잔잔");
+    } else if (ws >= 7.5 || (wg != null && wg >= 11) || (wh != null && wh >= 1.3)) {
+      score -= 16;
+      reasons.push(`바람·너울 주의(${ws.toFixed(0)}m/s)`);
+    } else {
+      score += 2;
+      reasons.push(`바람 ${ws.toFixed(0)}m/s`);
+    }
+  }
+
+  score = Math.max(5, Math.min(100, Math.round(score)));
+  let grade = "보통", color = "#d97706", short = "보통";
+  if (score >= 80) { grade = "매우 좋음"; color = "#2b8a3e"; short = "매우좋"; }
+  else if (score >= 62) { grade = "좋음"; color = "#1971c2"; short = "좋음"; }
+  else if (score >= 42) { grade = "보통"; color = "#d97706"; short = "보통"; }
+  else { grade = "아쉬움"; color = "#6c757d"; short = "아쉬움"; }
+  return { score, grade, color, short, reason: reasons.slice(0, 4).join(" · ") };
+}
+
+function renderSpeciesPanel() {
+  const listEl = $("speciesList");
+  if (!listEl) return;
+  const port = activePort;
+  const is7 = port.mode === 7 || port.system === "7";
+  const today = new Date();
+  const ctx = lastWxCtx || { ws: null, wg: null, wh: null, sst: null, daily: [] };
+  const items = SPECIES_DATA
+    .filter(sp => speciesMode === "all" || sp.regions.includes(port.region || "서해"))
+    .map(sp => ({ sp, ev: evalSpeciesForDay(sp, today, port, ctx) }))
+    .sort((a, b) => {
+      if (a.ev.grade === "금어기" && b.ev.grade !== "금어기") return 1;
+      if (b.ev.grade === "금어기" && a.ev.grade !== "금어기") return -1;
+      return b.ev.score - a.ev.score;
+    });
+
+  $("spNote").textContent = `${port.region || "해역"} · ${ctx.sst != null ? "수온 " + ctx.sst.toFixed(1) + "°" : "물때·시즌 기준"}`;
+  $("spModeRegion").classList.toggle("active", speciesMode === "region");
+  $("spModeAll").classList.toggle("active", speciesMode === "all");
+
+  listEl.innerHTML = items.map(({ sp, ev }) => {
+    const isOpen = expandedSpeciesId === sp.id;
+    const banTag = sp.ban ? `<span class="sp-meta ban">금어 ${sp.ban.label}</span>` : "";
+    const sizeTag = sp.minSize ? `<span class="sp-meta">금지체장 ${sp.minSize}</span>` : "";
+    let weekHtml = "";
+    if (isOpen) {
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const dInfo = ctx.daily && ctx.daily[i];
+        const dt = dInfo ? new Date(dInfo.ds + "T00:00:00") : new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+        const td = tideForDate(dt);
+        const dayOpt = {
+          ws: dInfo ? dInfo.ws : null,
+          wg: dInfo ? dInfo.wg : null,
+          wh: dInfo && dInfo.wh != null ? dInfo.wh : ctx.wh,
+          sst: ctx.sst
+        };
+        const dev = evalSpeciesForDay(sp, dt, port, dayOpt);
+        const tLbl = is7 ? td.w7 : td.e8;
+        const dLbl = `${dt.getMonth()+1}/${dt.getDate()}`;
+        days.push(`<div class="sp-day">
+          <div class="sp-day-d">${dLbl}(${td.weekday})</div>
+          <div class="sp-day-t">${tLbl}</div>
+          <span class="sp-day-g" style="background:${dev.color};">${dev.short}</span>
+        </div>`);
+      }
+      weekHtml = `<div class="sp-week">${days.join("")}</div>
+        <div class="sp-detail-note">적정 수온 ${sp.temp[0]}~${sp.temp[1]}℃ · ${sp.tip}</div>`;
+    }
+    return `<div class="sp-item ${isOpen ? "open" : ""}" data-sp="${sp.id}">
+      <div class="sp-top">
+        <div class="sp-name">${sp.emoji} ${sp.name}${sp.sub ? ` <span style="font-size:11px;font-weight:600;color:var(--muted);">(${sp.sub})</span>` : ""} ${banTag} ${sizeTag}</div>
+        <span class="sp-badge" style="background:${ev.color};">${ev.grade}${ev.grade === "금어기" ? "" : " " + ev.score}</span>
+      </div>
+      <div class="sp-track"><div class="sp-fill" style="width:${ev.grade === "금어기" ? 0 : ev.score}%;background:${ev.color};"></div></div>
+      <div class="sp-reason">${ev.reason}</div>
+      ${weekHtml}
+    </div>`;
+  }).join("");
+
+  listEl.querySelectorAll(".sp-item").forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.sp;
+      expandedSpeciesId = expandedSpeciesId === id ? null : id;
+      renderSpeciesPanel();
+    };
+  });
+}
+
 async function fetchLiveWeather(port) {
   $("wxError").classList.add("hide");
-  const sys = port.system === "7" ? "서해(7물)" : "남·동·제주(8물)";
+  const is7 = port.mode === 7 || port.system === "7";
+  const sys = is7 ? "서해(7물)" : "남·동·제주(8물)";
   $("heroSub").textContent = `${sys} · 실시간 바다날씨 갱신 중…`;
   try {
-    const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${port.lat}&longitude=${port.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=7`;
-    const marUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${port.lat}&longitude=${port.lon}&current=wave_height,wave_period,sea_surface_temperature&timezone=Asia%2FSeoul`;
+    const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${port.lat}&longitude=${port.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=7`;
+    const marUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${port.lat}&longitude=${port.lon}&current=wave_height,wave_period,sea_surface_temperature&daily=wave_height_max&timezone=Asia%2FSeoul&forecast_days=7`;
     const [wxRes, marRes] = await Promise.allSettled([fetch(wxUrl), fetch(marUrl)]);
     if (wxRes.status !== "fulfilled" || !wxRes.value.ok) throw new Error("날씨 서버 응답 없음");
     const wx = await wxRes.value.json();
@@ -465,10 +764,22 @@ async function fetchLiveWeather(port) {
     const dMax = (wx.daily && wx.daily.temperature_2m_max) || [];
     const dMin = (wx.daily && wx.daily.temperature_2m_min) || [];
     const dWind = (wx.daily && wx.daily.wind_speed_10m_max) || [];
+    const dGust = (wx.daily && wx.daily.wind_gusts_10m_max) || [];
+    const dWave = (mar && mar.daily && mar.daily.wave_height_max) || [];
+    lastWxCtx = {
+      ws, wg, wh, sst,
+      daily: dTimes.slice(0, 7).map((ds, i) => ({
+        ds,
+        ws: dWind[i] != null ? Number(dWind[i]) : null,
+        wg: dGust[i] != null ? Number(dGust[i]) : null,
+        wh: dWave[i] != null ? Number(dWave[i]) : null
+      }))
+    };
+    renderSpeciesPanel();
     $("dailyList").innerHTML = dTimes.slice(0, 7).map((ds, i) => {
       const dt = new Date(ds + "T00:00:00");
       const td = tideForDate(dt);
-      const tLabel = port.system === "7" ? td.w7 : td.e8;
+      const tLabel = is7 ? td.w7 : td.e8;
       return `<div class="day-row">
         <div><strong>${ds.slice(5)}</strong> <span class="card-note">${td.weekday}</span></div>
         <div><strong style="color:${curColor(td.cur_pct)}">${tLabel}</strong></div>
@@ -477,6 +788,8 @@ async function fetchLiveWeather(port) {
       </div>`;
     }).join("");
   } catch (err) {
+    lastWxCtx = null;
+    renderSpeciesPanel();
     $("wxError").classList.remove("hide");
     $("wxError").textContent = "실시간 날씨를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 아래로 당겨 새로고침해 주세요.";
     $("heroSub").textContent = `${sys} · 오프라인 (물때·달력·금지구역 이용 가능)`;
@@ -491,6 +804,7 @@ function selectPort(p) {
   $("searchClear").style.display = "none";
   renderQuickPorts();
   renderTodayTide();
+  renderSpeciesPanel();
   renderCalendar();
   fetchLiveWeather(p);
 }
@@ -629,7 +943,9 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   };
 });
 
-$("refreshBtn").onclick = () => { renderTodayTide(); fetchLiveWeather(activePort); };
+$("spModeRegion").onclick = () => { speciesMode = "region"; renderSpeciesPanel(); };
+$("spModeAll").onclick = () => { speciesMode = "all"; renderSpeciesPanel(); };
+$("refreshBtn").onclick = () => { renderTodayTide(); renderSpeciesPanel(); fetchLiveWeather(activePort); };
 
 const ptrBar = $("ptrBar"), ptrText = $("ptrText");
 let ptrStartY = 0, ptrPull = 0, ptrTracking = false, ptrBusy = false;
@@ -672,6 +988,7 @@ if ("serviceWorker" in navigator) {
 
 renderQuickPorts();
 renderTodayTide();
+renderSpeciesPanel();
 renderCalendar();
 renderSidos();
 renderBanZones();
