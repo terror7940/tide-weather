@@ -1,7 +1,7 @@
 {
-  "name": "물때·바다날씨",
-  "short_name": "물때·바다날씨",
-  "description": "전국 64개 항구 물때·조류 바·실시간 바다날씨(바람·돌풍·파고·수온)·낚시 금지구역",
+  "name": "뀨의 낚시 가이드",
+  "short_name": "뀨의 낚시 가이드",
+  "description": "전국 항구 물때·어종별 지수·지역별 채비·워킹 포인트·선상 예약·실시간 바다날씨·낚시 금지구역",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
