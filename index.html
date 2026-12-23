@@ -136,6 +136,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .sp-badge{font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;white-space:nowrap;color:#fff;}
 .sp-track{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin:7px 0 5px;}
 .sp-fill{height:100%;border-radius:999px;transition:width .35s ease;}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;}}
 .sp-reason{font-size:11.5px;color:var(--muted);line-height:1.4;}
 .sp-week{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
 .sp-day{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 2px;text-align:center;}
@@ -853,6 +854,7 @@ document.addEventListener("visibilitychange", () => {
     updateBtTimerUI(false);
   }
 });
+window.addEventListener("pagehide", () => stopBtInterval());
 
 const WALK_POINTS = [
   // 서해 (9)
@@ -1274,19 +1276,33 @@ function renderSpeciesPanel() {
   });
 }
 
-async function fetchLiveWeather(port) {
+async function fetchLiveWeather(port, force) {
   $("wxError").classList.add("hide");
+  const cacheKey = `tw_wx_v1_${port.id}`;
   const is7 = port.mode === 7 || port.system === "7";
   const sys = is7 ? "서해(7물)" : "남·동·제주(8물)";
-  $("heroSub").textContent = `${sys} · 실시간 바다날씨 갱신 중…`;
+  let wx = null, mar = null, fromCache = false;
+  if (!force) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(cacheKey) || "null");
+      if (saved && (Date.now() - saved.ts) < 600000 && saved.wx) {
+        wx = saved.wx;
+        mar = saved.mar || null;
+        fromCache = true;
+      }
+    } catch {}
+  }
+  if (!fromCache) $("heroSub").textContent = `${sys} · 실시간 바다날씨 갱신 중…`;
   try {
-    const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${port.lat}&longitude=${port.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=7`;
-    const marUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${port.lat}&longitude=${port.lon}&current=wave_height,wave_period,sea_surface_temperature&daily=wave_height_max&timezone=Asia%2FSeoul&forecast_days=7`;
-    const [wxRes, marRes] = await Promise.allSettled([fetch(wxUrl), fetch(marUrl)]);
-    if (wxRes.status !== "fulfilled" || !wxRes.value.ok) throw new Error("날씨 서버 응답 없음");
-    const wx = await wxRes.value.json();
-    let mar = null;
-    if (marRes.status === "fulfilled" && marRes.value.ok) mar = await marRes.value.json();
+    if (!fromCache) {
+      const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${port.lat}&longitude=${port.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=7`;
+      const marUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${port.lat}&longitude=${port.lon}&current=wave_height,wave_period,sea_surface_temperature&daily=wave_height_max&timezone=Asia%2FSeoul&forecast_days=7`;
+      const [wxRes, marRes] = await Promise.allSettled([fetch(wxUrl), fetch(marUrl)]);
+      if (wxRes.status !== "fulfilled" || !wxRes.value.ok) throw new Error("날씨 서버 응답 없음");
+      wx = await wxRes.value.json();
+      if (marRes.status === "fulfilled" && marRes.value.ok) mar = await marRes.value.json();
+      try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), wx, mar })); } catch {}
+    }
 
     const c = wx.current || {};
     const mc = (mar && mar.current) || {};
@@ -1543,7 +1559,7 @@ $("spModeRegion").onclick = () => { speciesMode = "region"; speciesQuery = ""; $
 $("spModeAll").onclick = () => { speciesMode = "all"; speciesQuery = ""; $("spSearch").value = ""; $("spSearchClear").style.display = "none"; speciesShowAll = true; renderSpeciesPanel(); };
 $("spHideBan").onclick = () => { hideBannedSpecies = !hideBannedSpecies; renderSpeciesPanel(); };
 $("spMoreBtn").onclick = () => { speciesShowAll = !speciesShowAll; renderSpeciesPanel(); };
-$("refreshBtn").onclick = () => { renderTodayTide(); renderSpeciesPanel(); fetchLiveWeather(activePort); };
+$("refreshBtn").onclick = () => { renderTodayTide(); renderSpeciesPanel(); fetchLiveWeather(activePort, true); };
 
 const ptrBar = $("ptrBar"), ptrText = $("ptrText");
 let ptrStartY = 0, ptrPull = 0, ptrTracking = false, ptrBusy = false;
@@ -1613,7 +1629,7 @@ $("wkGeoBtn").onclick = () => {
     () => {
       st.textContent = "위치 권한이 거부됐어요. 브라우저 설정에서 위치를 허용하거나 검색해 주세요.";
     },
-    { enableHighAccuracy: false, timeout: 8000 }
+    { enableHighAccuracy: false, maximumAge: 600000, timeout: 8000 }
   );
 };
 $("btAddBtn").onclick = () => {
