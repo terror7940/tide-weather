@@ -184,6 +184,40 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .bt-links{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;}
 .bt-eco-badge{display:inline-block;font-size:10.5px;font-weight:800;color:#2b8a3e;background:#ebfbee;border:1px solid #b2f2bb;border-radius:999px;padding:2px 8px;}
 @media (prefers-color-scheme:dark){.bt-eco-badge{background:#122b1a;border-color:#2b5c3a;color:#8ce99a;}}
+.tide-chart-wrap{margin-top:12px;background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:10px 10px 8px;}
+.tide-chart-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;}
+.tide-chart-title{font-size:13px;font-weight:800;color:var(--ink);}
+.tide-chart-meta{font-size:11px;font-weight:700;color:#0077b6;}
+.tide-chart-svg{width:100%;height:132px;display:block;overflow:visible;}
+.tide-chart-legend{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px;}
+.diary-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;}
+.d-stat{background:var(--surface2);border:1px solid var(--line);border-radius:13px;padding:9px 6px;text-align:center;}
+.d-stat-k{font-size:11px;color:var(--muted);font-weight:600;}
+.d-stat-v{font-size:16px;font-weight:800;color:var(--ink);margin-top:2px;word-break:keep-all;}
+.d-actions{display:flex;gap:8px;margin-bottom:10px;}
+.d-btn-p{flex:1;min-height:42px;border:none;border-radius:11px;background:#0b5ed7;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;}
+.d-btn-g{min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap;}
+.d-form{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:11px;margin-bottom:12px;display:grid;gap:8px;}
+.d-auto{min-height:38px;border:1px dashed #0b5ed7;background:var(--surface);color:#0b5ed7;border-radius:10px;font-size:12.5px;font-weight:700;cursor:pointer;}
+.d-g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.d-g3{display:grid;grid-template-columns:1.4fr 0.8fr 0.8fr;gap:8px;}
+.d-field label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:3px;}
+.d-field input,.d-field textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);padding:8px 9px;font-size:13.5px;font-family:inherit;}
+.d-field textarea{min-height:58px;resize:vertical;}
+.d-card{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:11px;margin-top:9px;}
+.d-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+.d-title{font-size:14.5px;font-weight:800;color:var(--ink);}
+.d-sub{font-size:11.5px;color:var(--muted);margin-top:2px;}
+.d-pill{font-size:11px;font-weight:700;color:#0b5ed7;background:rgba(11,94,215,0.12);border-radius:999px;padding:3px 8px;white-space:nowrap;}
+.d-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;}
+.d-tag{font-size:11.5px;font-weight:700;background:var(--surface2);border:1px solid var(--line);border-radius:7px;padding:2px 7px;color:var(--ink);}
+.d-meta{font-size:12px;color:var(--ink);margin-top:5px;line-height:1.45;}
+.d-meta b{color:var(--muted);margin-right:4px;}
+.d-foot{display:flex;justify-content:flex-end;gap:6px;margin-top:8px;}
+.d-mbtn{min-height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-size:12px;font-weight:700;cursor:pointer;}
+.d-mbtn.del{border-color:#f1aeb5;color:#b02a37;}
+.d-mbtn.del-ok{border-color:#b02a37;background:#b02a37;color:#fff;}
+.d-toast{font-size:12px;font-weight:700;color:#0b5ed7;min-height:16px;margin-bottom:6px;}
 </style>
 </head>
 <body>
@@ -214,7 +248,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
   <nav class="tabs" role="tablist">
     <button class="tab-btn active" data-tab="now">🌊 날씨</button>
     <button class="tab-btn" data-tab="walk">🚶 워킹</button>
-    <button class="tab-btn" data-tab="boat">🚢 선상</button>
+    <button class="tab-btn" data-tab="diary">📓 다이어리</button>
     <button class="tab-btn" data-tab="cal">📅 달력</button>
     <button class="tab-btn" data-tab="ban">🚫 금지</button>
   </nav>
@@ -245,6 +279,18 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
         <div class="bar-scale"><span>약함 (조금·무시)</span><span>보통 (중물)</span><span>매우 셈 (사리)</span></div>
       </div>
       <div class="disclaimer">※ 조류 흐름 바는 음력 날짜 기반 전국 공통 상대 세기이며, 실제 유속·만조/간조 시각은 해역·지형에 따라 달라집니다.</div>
+      <div class="tide-chart-wrap">
+        <div class="tide-chart-head">
+          <div class="tide-chart-title">🌊 일일 조수간만의 차 곡선 (참고)</div>
+          <div class="tide-chart-meta" id="tideChartMeta">-</div>
+        </div>
+        <svg class="tide-chart-svg" id="tideChartSvg" viewBox="0 0 360 124" preserveAspectRatio="none" aria-label="조수간만의 차 그래프"></svg>
+        <div class="tide-chart-legend">
+          <span id="tideChartLow">간조(낮음)</span>
+          <span>들물·날물 2회 주기 (00시~24시)</span>
+          <span id="tideChartHigh">만조(높음)</span>
+        </div>
+      </div>
     </div>
 
     <div class="card">
@@ -349,45 +395,49 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
     </div>
   </section>
 
-  <!-- TAB 3: BOAT RESERVATION (SUNSANG24 / ABOUTFISHING) -->
-  <section id="tabBoat" class="hide">
+  <!-- TAB 3: FISHING DIARY -->
+  <section id="tabDiary" class="hide">
     <div class="card">
       <div class="card-title">
-        <span>🚢 선상24 · 어바웃피싱 빈자리</span>
-        <span class="bt-eco-badge">🔋 초절전</span>
+        <span>📓 내 피싱 다이어리</span>
+        <span class="card-note" id="diaryCountNote">본인 전용 저장</span>
       </div>
-      <div class="disclaimer" style="margin-top:0;">앱이 <strong>화면에 켜져 있을 때만 2분 간격</strong>으로 알림 타이머가 돌아가고, 다른 앱으로 가거나 화면을 끄면 <strong>즉시 자동 일시정지</strong>돼 배터리를 쓰지 않아요.</div>
-
-      <div class="bt-timer-box">
-        <div class="bt-timer-txt" id="btTimerTxt">⏸️ 2분 확인 타이머 정지됨</div>
-        <button class="wk-btn primary" id="btTimerBtn">▶ 2분 타이머 시작</button>
+      <div class="diary-stats">
+        <div class="d-stat"><div class="d-stat-k">총 출조</div><div class="d-stat-v" id="dStatTrips">0회</div></div>
+        <div class="d-stat"><div class="d-stat-k">총 조과</div><div class="d-stat-v" id="dStatCatch">0수</div></div>
+        <div class="d-stat"><div class="d-stat-k">최다 어종</div><div class="d-stat-v" id="dStatTop">-</div></div>
       </div>
-
-      <div class="bt-links" style="margin-bottom:10px;">
-        <a class="wk-btn primary" style="text-align:center;" href="https://www.sunsang24.com/" target="_blank" rel="noopener">⚓ 선상24 열기</a>
-        <a class="wk-btn primary" style="text-align:center;" href="https://www.aboutfishing.kr/" target="_blank" rel="noopener">🎣 어바웃피싱 열기</a>
-        <a class="wk-btn" style="text-align:center;" href="https://booking.aboutfishing.kr/" target="_blank" rel="noopener">📋 어바웃피싱 예약</a>
-        <a class="wk-btn" style="text-align:center;" href="https://www.aboutfishing.kr/map" target="_blank" rel="noopener">🗺 실시간 낚시지도</a>
+      <div class="d-actions">
+        <button type="button" class="d-btn-p" id="dToggleFormBtn">+ 새 조과 기록하기</button>
+        <a class="d-btn-g" id="dExportBtn" download="피싱다이어리_백업.json" href="#">백업 저장</a>
       </div>
-
-      <div class="card-title" style="margin-top:12px;">
-        <span>관심 선박·출조 저장 목록</span>
-        <span class="card-note" id="btCount">0건</span>
-      </div>
-      <div class="bt-form">
-        <input class="bt-input full" id="btQuery" type="text" placeholder="선박명 / 항구 / 어종 (예: 오천항 쭈꾸미, 뉴코리아호)">
-        <input class="bt-input" id="btDate" type="date">
-        <input class="bt-input" id="btPeople" type="number" min="1" max="20" value="1" placeholder="인원">
-        <select class="bt-input" id="btSite">
-          <option value="both">선상24 + 어바웃피싱</option>
-          <option value="sunsang24">선상24만</option>
-          <option value="aboutfishing">어바웃피싱만</option>
-        </select>
-        <button class="wk-btn primary" id="btAddBtn">+ 목록에 추가</button>
-      </div>
-      <div id="btList"></div>
-
-      <div class="disclaimer">※ 웹앱 보안 정책상 외부 예약 사이트의 로그인·빈자리를 자동 조회하거나 자동 결제할 수는 없어요. 대신 앱이 켜져 있을 때 <strong>2분 간격으로 원터치 확인 알림</strong>을 띄워 드려요. 특정 배의 빈자리를 화면을 꺼 둔 채로도 찾고 싶으시면 피클 채팅에 <strong>배 이름·날짜</strong>만 알려 주세요!</div>
+      <div class="d-toast" id="dToast"></div>
+      <form class="d-form hide" id="dForm">
+        <button type="button" class="d-auto" id="dAutoFillBtn">📍 현재 항구 · 오늘 물때 · 바람 자동 불러오기</button>
+        <div class="d-g2">
+          <div class="d-field"><label for="dDate">출조 날짜</label><input id="dDate" type="date" required></div>
+          <div class="d-field"><label for="dPoint">항구 / 포인트</label><input id="dPoint" type="text" placeholder="예: 영흥도 방파제" required></div>
+        </div>
+        <div class="d-g2">
+          <div class="d-field"><label for="dTide">물때</label><input id="dTide" type="text" placeholder="예: 7물 · 사리"></div>
+          <div class="d-field"><label for="dWeather">날씨 / 바람 메모</label><input id="dWeather" type="text" placeholder="예: 북서 3.2m/s · 파고 0.5m"></div>
+        </div>
+        <div class="d-g3">
+          <div class="d-field"><label for="dSpecies">대상어 / 어종</label><input id="dSpecies" type="text" placeholder="예: 우럭, 감성돔"></div>
+          <div class="d-field"><label for="dCount">마릿수</label><input id="dCount" type="number" min="0" step="1" placeholder="0"></div>
+          <div class="d-field"><label for="dSize">최대(cm)</label><input id="dSize" type="number" min="0" step="0.5" placeholder="0"></div>
+        </div>
+        <div class="d-field"><label for="dTackle">사용 채비 (원줄·리더·봉돌·바늘·미끼)</label><input id="dTackle" type="text" placeholder="예: 합사 0.8호 / 리더 2.5호 / 지그헤드 10g / 청개비"></div>
+        <div class="d-field"><label for="dGear">사용 장비 (로드·릴)</label><input id="dGear" type="text" placeholder="예: 루어대 862ML / 2500번 릴"></div>
+        <div class="d-field"><label for="dMemo">한 줄 메모 (입질 시간대, 수심, 다음 팁)</label><textarea id="dMemo" placeholder="예: 들물 초입 19시 테트라포드 앞 바닥권 입질!"></textarea></div>
+        <div class="d-actions" style="margin:0;">
+          <button type="button" class="d-btn-g" id="dCancelBtn">취소</button>
+          <button type="submit" class="d-btn-p" id="dSaveBtn">기록 저장</button>
+        </div>
+      </form>
+      <input class="search-input" id="dSearch" type="search" placeholder="항구·어종·채비·장비·메모 검색" autocomplete="off">
+      <div id="dList"></div>
+      <div class="disclaimer">※ 기록은 민성님 <strong>본인 기기(브라우저)에만 저장</strong>돼요. 위 <strong>백업 저장</strong>으로 언제든 파일로 보관할 수 있어요.</div>
     </div>
   </section>
 
@@ -540,6 +590,43 @@ function renderTodayTide() {
   $("wWind").href = `https://www.windy.com/?${activePort.lat},${activePort.lon},10`;
   $("wWaves").href = `https://www.windy.com/-Waves-waves?waves,${activePort.lat},${activePort.lon},10`;
   $("wRain").href = `https://www.windy.com/-Rain-thunder-rain?rain,${activePort.lat},${activePort.lon},10`;
+  renderTideRangeChart(t, activePort);
+}
+
+function renderTideRangeChart(today, port) {
+  const svg = $("tideChartSvg"), meta = $("tideChartMeta");
+  if (!svg || !meta) return;
+  const pct = Math.max(15, Math.min(100, today && today.cur_pct != null ? Number(today.cur_pct) : 55));
+  const region = (port && port.region) || "서해";
+  const rScale = region === "서해" ? 1.0 : (region === "동해" ? 0.28 : 0.62);
+  const ampRatio = (0.35 + (pct / 100) * 0.65) * rScale;
+  const W = 360, H = 124, midY = 58, maxAmp = 42;
+  const amp = Math.max(8, Math.round(maxAmp * ampRatio));
+  const lm = String((today && today.lunar) || "").match(/(\d+)\s*$/);
+  const lunarDay = lm ? parseInt(lm[1], 10) : 1;
+  const phaseShift = ((lunarDay - 1) * 0.84) % 12.42;
+  const pts = [];
+  for (let h = 0; h <= 24; h += 0.5) {
+    const x = (h / 24) * W;
+    const y = midY - Math.cos(((h - phaseShift) / 12.42) * Math.PI * 2) * amp;
+    pts.push([x, y]);
+  }
+  const lineD = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt[0].toFixed(1)},${pt[1].toFixed(1)}`).join(" ");
+  const areaD = `${lineD} L${W},${H - 20} L0,${H - 20} Z`;
+  const now = new Date();
+  const nowH = now.getHours() + now.getMinutes() / 60;
+  const nowX = (nowH / 24) * W;
+  const nowY = midY - Math.cos(((nowH - phaseShift) / 12.42) * Math.PI * 2) * amp;
+  const ticks = [0, 6, 12, 18, 24].map(t => {
+    const tx = (t / 24) * W;
+    const anchor = t === 0 ? "start" : (t === 24 ? "end" : "middle");
+    return `<text x="${tx}" y="${H - 4}" font-size="10" fill="#6b7280" text-anchor="${anchor}">${String(t).padStart(2, "0")}시</text>`;
+  }).join("");
+  const lv = region === "서해" ? "대조차 해역" : (region === "동해" ? "소조차 해역" : "중조차 해역");
+  meta.textContent = `${region} ${lv} · 조차 세기 ${Math.round(ampRatio * 100)}%`;
+  $("tideChartLow").textContent = `간조(낮음) · 상대 ${Math.round(50 - ampRatio * 45)}%`;
+  $("tideChartHigh").textContent = `만조(높음) · 상대 ${Math.round(50 + ampRatio * 45)}%`;
+  svg.innerHTML = `<defs><linearGradient id="tideGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0096c7" stop-opacity="0.34"/><stop offset="100%" stop-color="#0096c7" stop-opacity="0.03"/></linearGradient></defs><line x1="0" y1="${midY}" x2="${W}" y2="${midY}" stroke="#cbd5e1" stroke-dasharray="3,3" stroke-width="1"/><path d="${areaD}" fill="url(#tideGrad)"/><path d="${lineD}" fill="none" stroke="#0077b6" stroke-width="2.6" stroke-linecap="round"/><line x1="${nowX.toFixed(1)}" y1="8" x2="${nowX.toFixed(1)}" y2="${H - 20}" stroke="#e03131" stroke-width="1.4" stroke-dasharray="3,3"/><circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="4.5" fill="#e03131" stroke="#fff" stroke-width="1.5"/>${ticks}`;
 }
 
 const TACKLE_BY_REGION = {
@@ -978,7 +1065,7 @@ function renderWalkPoints() {
       document.querySelectorAll(".tab-btn").forEach(x => x.classList.toggle("active", x.dataset.tab === "now"));
       $("tabNow").classList.remove("hide");
       $("tabWalk").classList.add("hide");
-      $("tabBoat").classList.add("hide");
+      $("tabDiary").classList.add("hide");
       $("tabCal").classList.add("hide");
       $("tabBan").classList.add("hide");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1537,11 +1624,11 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     const t = btn.dataset.tab;
     $("tabNow").classList.toggle("hide", t !== "now");
     $("tabWalk").classList.toggle("hide", t !== "walk");
-    $("tabBoat").classList.toggle("hide", t !== "boat");
+    $("tabDiary").classList.toggle("hide", t !== "diary");
     $("tabCal").classList.toggle("hide", t !== "cal");
     $("tabBan").classList.toggle("hide", t !== "ban");
     if (t === "walk") { renderWalkFilters(); renderWalkPoints(); }
-    if (t === "boat") { renderBtWatches(); updateBtTimerUI(document.hidden); }
+    if (t === "diary") renderDiary();
   };
 });
 
@@ -1633,32 +1720,96 @@ $("wkGeoBtn").onclick = () => {
     { enableHighAccuracy: false, maximumAge: 600000, timeout: 8000 }
   );
 };
-$("btAddBtn").onclick = () => {
-  const q = $("btQuery").value.trim();
-  if (!q) { $("btQuery").focus(); return; }
-  btWatches.unshift({
-    query: q,
-    date: $("btDate").value || "",
-    people: Math.max(1, Number($("btPeople").value || 1)),
-    site: $("btSite").value || "both"
-  });
-  $("btQuery").value = "";
-  saveBtWatches();
-  renderBtWatches();
-};
-$("btTimerBtn").onclick = () => {
-  btTimerRunning = !btTimerRunning;
-  if (btTimerRunning) {
-    btSecLeft = 120;
-    startBtInterval();
-    updateBtTimerUI(false);
-  } else {
-    stopBtInterval();
-    updateBtTimerUI(false);
+// Fishing Diary (본인 기기 전용 localStorage, 기록별 개별 키 tw_diary_*)
+const DIARY_PREFIX = "tw_diary_";
+let dEditingId = null, dConfirmDeleteId = null;
+function escD(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c])); }
+function loadDiaryEntries() {
+  const items = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(DIARY_PREFIX)) continue;
+    try { const o = JSON.parse(localStorage.getItem(k) || "null"); if (o && typeof o === "object") { o.id = o.id || k.slice(DIARY_PREFIX.length); items.push(o); } } catch {}
   }
-};
-renderBtWatches();
-updateBtTimerUI(false);
+  items.sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.updated_at || "").localeCompare(a.updated_at || ""));
+  return items;
+}
+function showDToast(msg) { const el = $("dToast"); if (!el) return; el.textContent = msg; if (msg) setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 2200); }
+function fillDiaryCurrent() {
+  const t = tideForDate(new Date());
+  $("dDate").value = t.date;
+  $("dPoint").value = activePort.name || "";
+  $("dTide").value = `${activePort.system === "7" ? t.w7 : t.e8} · ${t.badge}`;
+  const wt = $("windText") ? $("windText").textContent : "";
+  $("dWeather").value = wt && wt !== "-" ? wt : "";
+}
+function openDForm(entry) {
+  dEditingId = entry ? entry.id : null;
+  $("dForm").classList.remove("hide");
+  $("dToggleFormBtn").textContent = entry ? "수정 중…" : "작성 창 닫기";
+  $("dSaveBtn").textContent = entry ? "수정 저장" : "기록 저장";
+  if (entry) {
+    $("dDate").value = entry.date || ""; $("dPoint").value = entry.point || ""; $("dTide").value = entry.tide || "";
+    $("dWeather").value = entry.weather || ""; $("dSpecies").value = entry.species || "";
+    $("dCount").value = entry.count != null ? entry.count : ""; $("dSize").value = entry.size != null ? entry.size : "";
+    $("dTackle").value = entry.tackle || ""; $("dGear").value = entry.gear || ""; $("dMemo").value = entry.memo || "";
+  } else { $("dForm").reset(); fillDiaryCurrent(); }
+}
+function closeDForm() { dEditingId = null; $("dForm").classList.add("hide"); $("dToggleFormBtn").textContent = "+ 새 조과 기록하기"; $("dSaveBtn").textContent = "기록 저장"; }
+function renderDiary() {
+  const all = loadDiaryEntries();
+  const totalCatch = all.reduce((s, x) => s + (parseInt(x.count, 10) || 0), 0);
+  const spMap = {};
+  all.forEach(x => { String(x.species || "").split(/[,/·]+/).map(t => t.trim()).filter(Boolean).forEach(n => { spMap[n] = (spMap[n] || 0) + (parseInt(x.count, 10) || 1); }); });
+  const top = Object.entries(spMap).sort((a, b) => b[1] - a[1])[0];
+  $("dStatTrips").textContent = `${all.length}회`; $("dStatCatch").textContent = `${totalCatch}수`; $("dStatTop").textContent = top ? top[0] : "-";
+  $("diaryCountNote").textContent = `${all.length}건 저장됨 · 본인 전용`;
+  $("dExportBtn").href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ app: "뀨의 낚시 가이드 - 피싱 다이어리", exported_at: new Date().toISOString(), entries: all }, null, 2));
+  const q = ($("dSearch").value || "").trim().toLowerCase();
+  const filtered = q ? all.filter(x => `${x.date} ${x.point} ${x.tide} ${x.weather} ${x.species} ${x.tackle} ${x.gear} ${x.memo}`.toLowerCase().includes(q)) : all;
+  const el = $("dList");
+  if (!filtered.length) { el.innerHTML = `<div class="disclaimer">${all.length ? "검색 조건에 맞는 기록이 없어요." : "아직 저장된 조과 기록이 없어요. 위 <b>+ 새 조과 기록하기</b>를 눌러 첫 기록을 남겨 보세요!"}</div>`; return; }
+  el.innerHTML = filtered.map(x => {
+    const tags = [];
+    if (x.species) tags.push(`<span class="d-tag">🐟 ${escD(x.species)}</span>`);
+    if (x.count != null && String(x.count) !== "") tags.push(`<span class="d-tag">${escD(x.count)}수</span>`);
+    if (x.size != null && String(x.size) !== "") tags.push(`<span class="d-tag">최대 ${escD(x.size)}cm</span>`);
+    const isC = dConfirmDeleteId === x.id;
+    return `<div class="d-card"><div class="d-top"><div><div class="d-title">${escD(x.point || "포인트 미입력")}</div><div class="d-sub">${escD(x.date || "")}${x.weather ? " · " + escD(x.weather) : ""}</div></div>${x.tide ? `<span class="d-pill">${escD(x.tide)}</span>` : ""}</div>${tags.length ? `<div class="d-tags">${tags.join("")}</div>` : ""}${x.tackle ? `<div class="d-meta"><b>채비</b>${escD(x.tackle)}</div>` : ""}${x.gear ? `<div class="d-meta"><b>장비</b>${escD(x.gear)}</div>` : ""}${x.memo ? `<div class="d-meta"><b>메모</b>${escD(x.memo)}</div>` : ""}<div class="d-foot">${isC ? `<button type="button" class="d-mbtn" data-da="cancel" data-id="${escD(x.id)}">취소</button><button type="button" class="d-mbtn del-ok" data-da="confirm" data-id="${escD(x.id)}">정말 삭제</button>` : `<button type="button" class="d-mbtn" data-da="edit" data-id="${escD(x.id)}">수정</button><button type="button" class="d-mbtn del" data-da="del" data-id="${escD(x.id)}">삭제</button>`}</div></div>`;
+  }).join("");
+  el.querySelectorAll("[data-da]").forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.id, a = btn.dataset.da;
+      if (a === "edit") { const target = loadDiaryEntries().find(i => i.id === id); if (target) openDForm(target); }
+      else if (a === "del") { dConfirmDeleteId = id; renderDiary(); }
+      else if (a === "cancel") { dConfirmDeleteId = null; renderDiary(); }
+      else if (a === "confirm") { localStorage.removeItem(DIARY_PREFIX + id); dConfirmDeleteId = null; if (dEditingId === id) closeDForm(); showDToast("기록을 삭제했어요."); renderDiary(); }
+    };
+  });
+}
+$("dToggleFormBtn").onclick = () => { if ($("dForm").classList.contains("hide")) openDForm(null); else closeDForm(); };
+$("dCancelBtn").onclick = closeDForm;
+$("dAutoFillBtn").onclick = () => { fillDiaryCurrent(); showDToast("현재 항구·물때 정보를 불러왔어요!"); };
+$("dSearch").addEventListener("input", renderDiary);
+$("dForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const id = dEditingId || ("d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  const entry = {
+    id, date: ($("dDate").value || "").trim(), point: ($("dPoint").value || "").trim(),
+    tide: ($("dTide").value || "").trim(), weather: ($("dWeather").value || "").trim(),
+    species: ($("dSpecies").value || "").trim(),
+    count: ($("dCount").value || "").trim() === "" ? "" : (parseInt($("dCount").value, 10) || 0),
+    size: ($("dSize").value || "").trim() === "" ? "" : (parseFloat($("dSize").value) || 0),
+    tackle: ($("dTackle").value || "").trim(), gear: ($("dGear").value || "").trim(),
+    memo: ($("dMemo").value || "").trim(), updated_at: new Date().toISOString()
+  };
+  localStorage.setItem(DIARY_PREFIX + id, JSON.stringify(entry));
+  const wasEdit = Boolean(dEditingId);
+  closeDForm();
+  showDToast(wasEdit ? "기록을 수정했어요!" : "조과 기록을 저장했어요!");
+  renderDiary();
+});
+renderDiary();
 renderWalkFilters();
 renderWalkPoints();
 renderQuickPorts();
