@@ -257,13 +257,15 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
   <section id="tabNow">
     <div class="card">
       <div class="card-title">
-        <span>오늘의 물때 · 조류 세기</span>
+        <span>물때 · 조류 세기 (10일)</span>
         <span class="card-note" id="todayDateNote">-</span>
       </div>
+      <div class="chip-scroll" id="tide10Strip" style="margin:2px 0 10px;"></div>
       <div class="tide-hero">
         <div>
           <div class="tide-big" id="todayTide">-</div>
           <div class="card-note" id="todayLunar" style="margin-top:4px;">음력 -</div>
+          <div class="card-note" id="selDayWx" style="margin-top:4px;font-weight:600;color:var(--accent);"></div>
         </div>
         <span class="badge b-mid" id="todayBadge">-</span>
       </div>
@@ -366,7 +368,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 
     <div class="card">
       <div class="card-title">
-        <span>7일 물때 · 예보</span>
+        <span>10일 물때 · 예보 (누르면 위에서 바로 보기)</span>
         <span class="card-note">기온 / 풍속 / 조류</span>
       </div>
       <div id="dailyList"></div>
@@ -576,14 +578,47 @@ function renderQuickPorts() {
   }
 }
 
+let selectedTideOffset = 0;
 function renderTodayTide() {
   const now = new Date();
-  const t = tideForDate(now);
-  const sys = activePort.system === "7" ? "서해(7물)" : "남·동·제주(8물)";
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const strip = $("tide10Strip");
+  const is7 = activePort.mode === 7 || activePort.system === "7";
+  if (strip) {
+    let chips = "";
+    for (let i = 0; i < 10; i++) {
+      const dt = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+      const td = tideForDate(dt);
+      const lbl = i === 0 ? "오늘" : `${td.date.slice(5)}(${td.weekday})`;
+      const tnum = is7 ? td.w7 : td.e8;
+      const act = i === selectedTideOffset;
+      chips += `<button type="button" class="chip${act ? " active" : ""}" data-toff="${i}" style="${act ? "background:#0b5ed7;color:#fff;border-color:#0b5ed7;" : "background:var(--surface2);color:var(--ink);border-color:var(--line);"}">${lbl} · ${tnum}</button>`;
+    }
+    strip.innerHTML = chips;
+    strip.querySelectorAll("[data-toff]").forEach(btn => {
+      btn.onclick = () => { selectedTideOffset = Number(btn.dataset.toff) || 0; renderTodayTide(); };
+    });
+  }
+  const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + selectedTideOffset);
+  const t = tideForDate(target);
+  const sys = is7 ? "서해(7물)" : "남·동·제주(8물)";
   $("heroPort").textContent = "🌊 " + activePort.name;
-  $("todayDateNote").textContent = `${t.date} (${t.weekday})`;
-  $("todayTide").textContent = activePort.system === "7" ? t.w7 : t.e8;
+  $("todayDateNote").textContent = `${t.date} (${t.weekday})${selectedTideOffset === 0 ? " · 오늘" : ""}`;
+  $("todayTide").textContent = is7 ? t.w7 : t.e8;
   $("todayLunar").textContent = `음력 ${t.lunar} · ${sys}`;
+  const wxEl = $("selDayWx");
+  if (wxEl) {
+    const dayObj = lastWxCtx && Array.isArray(lastWxCtx.daily) ? lastWxCtx.daily.find(d => d.ds === t.date) : null;
+    if (dayObj && (dayObj.ws != null || dayObj.wh != null)) {
+      const parts = [];
+      if (dayObj.ws != null) {
+        const g = (dayObj.wg != null && dayObj.wg > dayObj.ws + 0.1) ? `(돌풍 ${dayObj.wg.toFixed(1)})` : "";
+        parts.push(`풍속 ${dayObj.ws.toFixed(1)}m/s${g}`);
+      }
+      if (dayObj.wh != null) parts.push(`파고 ${dayObj.wh.toFixed(1)}m`);
+      wxEl.textContent = `예보: ${parts.join(" · ")}`;
+    } else wxEl.textContent = "";
+  }
   const b = $("todayBadge");
   b.textContent = t.badge;
   b.className = "badge " + (t.strength === "very_high" ? "b-vhigh" : t.strength === "high" ? "b-high" : t.strength === "low" ? "b-low" : "b-mid");
@@ -1132,11 +1167,47 @@ const SPECIES_DATA = [
   {id:"maljwichi",emoji:"🐟",name:"말쥐치",sub:"쥐치",kw:"말쥐치 쥐치 방파제 선상",regions:["남해","동해","제주","서해"],temp:[14,23],bestTemp:[16,21],cur:[20,70],seasons:[8,9,10,11,12],peak:[9,10,11],minSize:"18cm",ban:{start:"05-01",end:"07-31",label:"5.1~7.31"},tip:"5~7월 금어기 · 가을 방파제 손님고기"}
 ];
 
+const PORT_SPECIES = {
+  "gunsan": ["jukkumi","gapojing","urock","gwangeo","samchi"],
+  "bieung": ["jukkumi","gapojing","urock","gwangeo","samchi"],
+  "boryeong": ["jukkumi","gapojing","urock","gwangeo","gamseong"],
+  "ocheon": ["jukkumi","gapojing","urock","gwangeo","gamseong"],
+  "taean": ["urock","gwangeo","jukkumi","gapojing","gamseong"],
+  "shinjindo": ["urock","gwangeo","jukkumi","gapojing","gamseong"],
+  "hongwon": ["jukkumi","gapojing","urock","samchi","godeungeo"],
+  "gyeokpo": ["gamseong","urock","jukkumi","gapojing","hakkkong"],
+  "incheon": ["urock","gwangeo","jukkumi","dodari","noraemi"],
+  "yeongheung": ["urock","gwangeo","jukkumi","chamdom","gamseong"],
+  "yeosu": ["deepgapo","gamseong","galchi","bollak","muni"],
+  "dolsan": ["deepgapo","gamseong","galchi","bollak","muni"],
+  "nokdong": ["deepgapo","gamseong","bollak","gapojing","galchi"],
+  "wando": ["deepgapo","gamseong","bollak","muni","chammuneo"],
+  "geomundo": ["deepgapo","gamseong","chamdom","bangeo","galchi"],
+  "namhae": ["gamseong","benge","muni","bollak","galchi"],
+  "tongyeong": ["gamseong","bollak","muni","galchi","chammuneo"],
+  "geoje": ["gamseong","bollak","muni","bangeo","galchi"],
+  "busan": ["gamseong","bollak","galchi","godeungeo","muni"],
+  "samcheonpo": ["bollak","gamseong","gapojing","galchi","urock"],
+  "jeju": ["deepgapo","benge","muni","hanchi","bangeo"],
+  "seogwipo": ["deepgapo","benge","muni","hanchi","galchi"],
+  "seongsan": ["deepgapo","benge","muni","bangeo","galchi"],
+  "chujado": ["gamseong","doldom","chamdom","bangeo","benge"],
+  "hallim": ["deepgapo","muni","benge","hanchi","bangeo"],
+  "ulsan": ["bollak","gajami","bangeo","muni","godeungeo"],
+  "pohang": ["bollak","gajami","bangeo","imyeonsu","hakkkong"],
+  "guryongpo": ["bollak","gajami","bangeo","imyeonsu","hakkkong"],
+  "gangneung": ["bollak","gajami","imyeonsu","bangeo","hakkkong"],
+  "sokcho": ["bollak","gajami","imyeonsu","daegu","hakkkong"],
+  "mukho": ["bollak","gajami","imyeonsu","bangeo","hakkkong"],
+  "jumunjin": ["bollak","gajami","imyeonsu","bangeo","daegu"],
+  "ulleung": ["bangeo","busiri","doldom","benge","salojing"],
+  "dokdo": ["bangeo","busiri","doldom","benge","salojing"]
+};
 const SIGNATURE_SPECIES = {
   "서해": ["urock", "gwangeo", "jukkumi", "gapojing", "gamseong", "chamdom", "nongeo", "noraemi", "dodari", "mineo"],
-  "남해": ["gamseong", "bollak", "muni", "chamdom", "galchi", "urock", "benge", "doldom", "chammuneo", "jukkumi"],
+  "남해": ["deepgapo", "gamseong", "bollak", "muni", "chamdom", "galchi", "urock", "benge", "doldom", "chammuneo"],
   "동해": ["bollak", "gajami", "bangeo", "imyeonsu", "hakkkong", "urock", "gamseong", "salojing", "daemuneo", "daegu"],
-  "제주": ["benge", "muni", "hanchi", "bangeo", "galchi", "chamdom", "doldom", "busiri", "okdom", "bollak"]
+  "제주": ["deepgapo", "benge", "muni", "hanchi", "bangeo", "galchi", "chamdom", "doldom", "busiri", "okdom"]
 };
 
 let speciesMode = "region";
@@ -1270,7 +1341,9 @@ function renderSpeciesPanel() {
   const q = speciesQuery.trim().toLowerCase();
 
   const curRegion = port.region || "서해";
-  const sigOrder = SIGNATURE_SPECIES[curRegion] || [];
+  const portPick = PORT_SPECIES[port.id];
+  const sigOrder = portPick ? [...portPick, ...(SIGNATURE_SPECIES[curRegion] || []).filter(id => !portPick.includes(id))] : (SIGNATURE_SPECIES[curRegion] || []);
+  const sigLabel = portPick ? `${port.name} 추천` : `${curRegion} 대표`;
 
   let items = SPECIES_DATA
     .filter(sp => {
@@ -1298,10 +1371,10 @@ function renderSpeciesPanel() {
   $("spNote").textContent = q
     ? `검색 ${items.length}종`
     : (speciesMode === "region"
-      ? `${curRegion} 대표 TOP 5 · ${ctx.sst != null ? "수온 " + ctx.sst.toFixed(1) + "°" : "물때·시즌 기준"}`
+      ? `${sigLabel} TOP 5 · ${ctx.sst != null ? "수온 " + ctx.sst.toFixed(1) + "°" : "물때·시즌 기준"}`
       : `전체 ${items.length}종 · ${ctx.sst != null ? "수온 " + ctx.sst.toFixed(1) + "°" : "물때·시즌 기준"}`);
   $("spModeRegion").classList.toggle("active", !q && speciesMode === "region");
-  $("spModeRegion").textContent = `${curRegion} 대표`;
+  $("spModeRegion").textContent = sigLabel;
   $("spModeAll").classList.toggle("active", !q && speciesMode === "all");
   $("spModeAll").textContent = `전체 ${SPECIES_DATA.length}어종`;
   $("spHideBan").classList.toggle("active", hideBannedSpecies);
@@ -1470,17 +1543,21 @@ async function fetchLiveWeather(port, force) {
       }))
     };
     renderSpeciesPanel();
-    $("dailyList").innerHTML = dTimes.slice(0, 7).map((ds, i) => {
+    $("dailyList").innerHTML = dTimes.slice(0, 10).map((ds, i) => {
       const dt = new Date(ds + "T00:00:00");
       const td = tideForDate(dt);
       const tLabel = is7 ? td.w7 : td.e8;
-      return `<div class="day-row">
+      return `<div class="day-row" data-doff="${i}" style="cursor:pointer;">
         <div><strong>${ds.slice(5)}</strong> <span class="card-note">${td.weekday}</span></div>
         <div><strong style="color:${curColor(td.cur_pct)}">${tLabel}</strong></div>
         <div class="day-mini-bar"><div class="day-mini-fill" style="width:${td.cur_pct}%;background:${curColor(td.cur_pct)};"></div></div>
         <div style="text-align:right;font-size:12px;">${Math.round(dMin[i] ?? 0)}°/${Math.round(dMax[i] ?? 0)}° · ${Number(dWind[i] ?? 0).toFixed(0)}m/s</div>
       </div>`;
     }).join("");
+    $("dailyList").querySelectorAll("[data-doff]").forEach(row => {
+      row.onclick = () => { selectedTideOffset = Number(row.dataset.doff) || 0; renderTodayTide(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+    });
+    renderTodayTide();
   } catch (err) {
     lastWxCtx = null;
     renderSpeciesPanel();
