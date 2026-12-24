@@ -416,14 +416,18 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
         <button type="button" class="d-auto" id="dAutoFillBtn">📍 현재 항구 · 선택 날짜 물때 · 바람 불러오기</button>
         <div class="d-g2">
           <div class="d-field"><label for="dDate">출조 날짜</label><input id="dDate" type="date" required></div>
-          <div class="d-field"><label for="dPoint">항구 / 포인트</label><input id="dPoint" type="text" placeholder="예: 영흥도 방파제" required></div>
+          <div class="d-field"><label for="dType">출조 구분</label><select id="dType" style="width:100%;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--surface);color:var(--ink);font-size:13.5px;font-weight:600;"><option value="선상">🚢 선상</option><option value="워킹">🚶 워킹</option></select></div>
         </div>
+        <div class="d-field"><label for="dPoint">항구 / 포인트 (또는 선사명)</label><input id="dPoint" type="text" placeholder="예: 여수 갈매기호 / 영흥도 방파제" required></div>
         <div class="d-g2">
           <div class="d-field"><label for="dTide">물때</label><input id="dTide" type="text" placeholder="예: 7물 · 사리"></div>
           <div class="d-field"><label for="dWeather">날씨 / 바람 메모</label><input id="dWeather" type="text" placeholder="예: 북서 3.2m/s · 파고 0.5m"></div>
         </div>
-        <div class="d-g3">
-          <div class="d-field"><label for="dSpecies">대상어 / 어종</label><input id="dSpecies" type="text" placeholder="예: 우럭, 감성돔"></div>
+        <div class="d-g2">
+          <div class="d-field"><label for="dSpecies">대상어종 1</label><input id="dSpecies" type="text" placeholder="예: 심해 갑오징어"></div>
+          <div class="d-field"><label for="dSpecies2">대상어종 2 (선택)</label><input id="dSpecies2" type="text" placeholder="예: 문어, 주꾸미"></div>
+        </div>
+        <div class="d-g2">
           <div class="d-field"><label for="dCount">마릿수</label><input id="dCount" type="number" min="0" step="1" placeholder="0"></div>
           <div class="d-field"><label for="dSize">최대(cm)</label><input id="dSize" type="number" min="0" step="0.5" placeholder="0"></div>
         </div>
@@ -1774,29 +1778,31 @@ function openDForm(entry) {
   $("dToggleFormBtn").textContent = entry ? "수정 중…" : "작성 창 닫기";
   $("dSaveBtn").textContent = entry ? "수정 저장" : "기록 저장";
   if (entry) {
-    $("dDate").value = entry.date || ""; $("dPoint").value = entry.point || ""; $("dTide").value = entry.tide || "";
-    $("dWeather").value = entry.weather || ""; $("dSpecies").value = entry.species || "";
+    $("dDate").value = entry.date || ""; $("dType").value = entry.tripType || "선상"; $("dPoint").value = entry.point || ""; $("dTide").value = entry.tide || "";
+    $("dWeather").value = entry.weather || ""; $("dSpecies").value = entry.species || ""; $("dSpecies2").value = entry.species2 || "";
     $("dCount").value = entry.count != null ? entry.count : ""; $("dSize").value = entry.size != null ? entry.size : "";
     $("dTackle").value = entry.tackle || ""; $("dGear").value = entry.gear || ""; $("dMemo").value = entry.memo || "";
-  } else { $("dForm").reset(); fillDiaryCurrent(); }
+  } else { $("dForm").reset(); $("dType").value = "선상"; fillDiaryCurrent(); }
 }
 function closeDForm() { dEditingId = null; $("dForm").classList.add("hide"); $("dToggleFormBtn").textContent = "+ 새 조과 기록하기"; $("dSaveBtn").textContent = "기록 저장"; }
 function renderDiary() {
   const all = loadDiaryEntries();
   const totalCatch = all.reduce((s, x) => s + (parseInt(x.count, 10) || 0), 0);
   const spMap = {};
-  all.forEach(x => { String(x.species || "").split(/[,/·]+/).map(t => t.trim()).filter(Boolean).forEach(n => { spMap[n] = (spMap[n] || 0) + (parseInt(x.count, 10) || 1); }); });
+  all.forEach(x => { `${x.species || ""},${x.species2 || ""}`.split(/[,/·]+/).map(t => t.trim()).filter(Boolean).forEach(n => { spMap[n] = (spMap[n] || 0) + (parseInt(x.count, 10) || 1); }); });
   const top = Object.entries(spMap).sort((a, b) => b[1] - a[1])[0];
   $("dStatTrips").textContent = `${all.length}회`; $("dStatCatch").textContent = `${totalCatch}수`; $("dStatTop").textContent = top ? top[0] : "-";
   $("diaryCountNote").textContent = `${all.length}건 저장됨 · 본인 전용`;
   $("dExportBtn").href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ app: "뀨의 낚시 가이드 - 피싱 다이어리", exported_at: new Date().toISOString(), entries: all }, null, 2));
   const q = ($("dSearch").value || "").trim().toLowerCase();
-  const filtered = q ? all.filter(x => `${x.date} ${x.point} ${x.tide} ${x.weather} ${x.species} ${x.tackle} ${x.gear} ${x.memo}`.toLowerCase().includes(q)) : all;
+  const filtered = q ? all.filter(x => `${x.date} ${x.tripType || ""} ${x.point} ${x.tide} ${x.weather} ${x.species} ${x.species2 || ""} ${x.tackle} ${x.gear} ${x.memo}`.toLowerCase().includes(q)) : all;
   const el = $("dList");
   if (!filtered.length) { el.innerHTML = `<div class="disclaimer">${all.length ? "검색 조건에 맞는 기록이 없어요." : "아직 저장된 조과 기록이 없어요. 위 <b>+ 새 조과 기록하기</b>를 눌러 첫 기록을 남겨 보세요!"}</div>`; return; }
   el.innerHTML = filtered.map(x => {
     const tags = [];
+    if (x.tripType) tags.push(`<span class="d-tag">${x.tripType === "워킹" ? "🚶 워킹" : "🚢 선상"}</span>`);
     if (x.species) tags.push(`<span class="d-tag">🐟 ${escD(x.species)}</span>`);
+    if (x.species2) tags.push(`<span class="d-tag">🐟 ${escD(x.species2)}</span>`);
     if (x.count != null && String(x.count) !== "") tags.push(`<span class="d-tag">${escD(x.count)}수</span>`);
     if (x.size != null && String(x.size) !== "") tags.push(`<span class="d-tag">최대 ${escD(x.size)}cm</span>`);
     const isC = dConfirmDeleteId === x.id;
@@ -1825,9 +1831,9 @@ $("dForm").addEventListener("submit", e => {
   e.preventDefault();
   const id = dEditingId || ("d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   const entry = {
-    id, date: ($("dDate").value || "").trim(), point: ($("dPoint").value || "").trim(),
+    id, date: ($("dDate").value || "").trim(), tripType: ($("dType").value || "선상"), point: ($("dPoint").value || "").trim(),
     tide: ($("dTide").value || "").trim(), weather: ($("dWeather").value || "").trim(),
-    species: ($("dSpecies").value || "").trim(),
+    species: ($("dSpecies").value || "").trim(), species2: ($("dSpecies2").value || "").trim(),
     count: ($("dCount").value || "").trim() === "" ? "" : (parseInt($("dCount").value, 10) || 0),
     size: ($("dSize").value || "").trim() === "" ? "" : (parseFloat($("dSize").value) || 0),
     tackle: ($("dTackle").value || "").trim(), gear: ($("dGear").value || "").trim(),
