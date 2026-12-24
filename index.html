@@ -88,13 +88,16 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .windy-btn{display:block;text-align:center;text-decoration:none;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:800;padding:10px 6px;border-radius:11px;border:1px solid transparent;}
 .windy-btn:active{transform:scale(.97);}
 
-.h-chart{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:110px;padding-top:18px;}
-.h-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
-.h-val{font-size:10px;color:var(--muted);margin-bottom:2px;font-weight:700;}
-.h-bar{width:100%;min-height:4px;border-radius:5px 5px 2px 2px;background:var(--accent);}
-.h-time{font-size:10px;color:var(--muted);margin-top:4px;}
+.h-chart{display:flex;gap:6px;align-items:flex-end;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:10px 2px 6px;min-height:142px;}
+.h-col{flex:0 0 46px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:6px 2px;}
+.h-sky{font-size:17px;line-height:1.1;}
+.h-sky-lbl{font-size:9px;color:var(--muted);font-weight:700;margin:2px 0 1px;white-space:nowrap;}
+.h-temp{font-size:10px;font-weight:800;margin-bottom:3px;}
+.h-val{font-size:9px;color:var(--muted);margin-bottom:2px;font-weight:700;}
+.h-bar{width:68%;min-height:4px;border-radius:4px 4px 2px 2px;background:var(--accent);}
+.h-time{font-size:10px;color:var(--muted);margin-top:4px;font-weight:700;}
 
-.day-row{display:grid;grid-template-columns:62px 58px 1fr 66px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;}
+.day-row{display:grid;grid-template-columns:62px 58px 1fr 92px;gap:6px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;}
 .day-row:last-child{border-bottom:none;}
 .day-mini-bar{height:8px;border-radius:999px;background:var(--surface2);overflow:hidden;border:1px solid var(--line);}
 .day-mini-fill{height:100%;border-radius:999px;}
@@ -361,7 +364,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 
     <div class="card">
       <div class="card-title">
-        <span>향후 12시간 풍속 변화</span>
+        <span>시간별 바다날씨 · 풍속 (12시간)</span>
         <span class="card-note">단위: m/s</span>
       </div>
       <div class="h-chart" id="hourlyChart"></div>
@@ -1455,9 +1458,27 @@ function renderSpeciesPanel() {
   });
 }
 
+function wmoSky(code) {
+  const c = Number(code);
+  if (!Number.isFinite(c)) return { icon: "—", label: "" };
+  if (c === 0) return { icon: "☀️", label: "맑음" };
+  if (c === 1) return { icon: "🌤️", label: "대체로 맑음" };
+  if (c === 2) return { icon: "⛅", label: "구름조금" };
+  if (c === 3) return { icon: "☁️", label: "흐림" };
+  if (c === 45 || c === 48) return { icon: "🌫️", label: "안개" };
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return { icon: "🌧️", label: "비" };
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return { icon: "❄️", label: "눈" };
+  if (c >= 95) return { icon: "⛈️", label: "뇌우" };
+  return { icon: "⛅", label: "구름" };
+}
+function kstNowHourStr() {
+  const d = new Date(Date.now() + 9 * 3600000);
+  return d.toISOString().slice(0, 13);
+}
+
 async function fetchLiveWeather(port, force) {
   $("wxError").classList.add("hide");
-  const cacheKey = `tw_wx_v2_${port.id}`;
+  const cacheKey = `tw_wx_v3_${port.id}`;
   const is7 = port.mode === 7 || port.system === "7";
   const sys = is7 ? "서해(7물)" : "남·동·제주(8물)";
   let wx = null, mar = null, fromCache = false;
@@ -1474,7 +1495,7 @@ async function fetchLiveWeather(port, force) {
   if (!fromCache) $("heroSub").textContent = `${sys} · 실시간 바다날씨 갱신 중…`;
   try {
     if (!fromCache) {
-      const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${port.lat}&longitude=${port.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=14`;
+      const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${port.lat}&longitude=${port.lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=14`;
       const marUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${port.lat}&longitude=${port.lon}&current=wave_height,wave_period,sea_surface_temperature&daily=wave_height_max&timezone=Asia%2FSeoul&forecast_days=14`;
       const [wxRes, marRes] = await Promise.allSettled([fetch(wxUrl), fetch(marUrl)]);
       if (wxRes.status !== "fulfilled" || !wxRes.value.ok) throw new Error("날씨 서버 응답 없음");
@@ -1513,30 +1534,39 @@ async function fetchLiveWeather(port, force) {
     $("stPeriod").textContent = wp != null ? `${wp.toFixed(1)}s` : "-";
     $("stHum").textContent = c.relative_humidity_2m != null ? `${Math.round(c.relative_humidity_2m)}%` : "-";
 
+    const curSky = wmoSky(c.weather_code);
     const tStr = (c.time || "").slice(11, 16) || new Date().toTimeString().slice(0, 5);
-    $("obsNote").textContent = `${tStr} 기준 · Open-Meteo`;
-    $("heroSub").textContent = `${sys} · 바람 ${ws.toFixed(1)}m/s${wh != null ? " · 파고 " + wh.toFixed(1) + "m" : ""}`;
+    $("obsNote").textContent = `${curSky.icon} ${curSky.label} · ${tStr} 기준`;
+    $("heroSub").textContent = `${sys} · ${curSky.icon} ${curSky.label} · 바람 ${ws.toFixed(1)}m/s${wh != null ? " · 파고 " + wh.toFixed(1) + "m" : ""}`;
 
-    // 12h chart
+    // 12h chart (KST aligned + sky icon & temp)
     const times = (wx.hourly && wx.hourly.time) || [];
     const hws = (wx.hourly && wx.hourly.wind_speed_10m) || [];
-    const nowIsoHour = new Date().toISOString().slice(0, 13);
-    let startIdx = times.findIndex(x => x.slice(0, 13) >= nowIsoHour);
+    const hCodes = (wx.hourly && wx.hourly.weather_code) || [];
+    const hTemps = (wx.hourly && wx.hourly.temperature_2m) || [];
+    const nowKstHour = kstNowHourStr();
+    let startIdx = times.findIndex(x => x.slice(0, 13) >= nowKstHour);
     if (startIdx < 0) startIdx = 0;
     const slice = times.slice(startIdx, startIdx + 12).map((tm, i) => ({
       h: tm.slice(11, 13) + "시",
-      v: Number(hws[startIdx + i] ?? 0)
+      v: Number(hws[startIdx + i] ?? 0),
+      t: hTemps[startIdx + i] != null ? Math.round(Number(hTemps[startIdx + i])) : null,
+      sky: wmoSky(hCodes[startIdx + i])
     }));
     const maxV = Math.max(6, ...slice.map(x => x.v));
     $("hourlyChart").innerHTML = slice.map(x => `
       <div class="h-col">
-        <div class="h-val">${x.v.toFixed(0)}</div>
-        <div class="h-bar" style="height:${Math.max(6, (x.v / maxV) * 68)}px;background:${windColor(x.v)};"></div>
+        <div class="h-sky">${x.sky.icon}</div>
+        <div class="h-sky-lbl">${x.sky.label === "대체로 맑음" ? "맑음" : x.sky.label}</div>
+        <div class="h-temp">${x.t != null ? x.t + "°" : "-"}</div>
+        <div class="h-val">${x.v.toFixed(0)}m</div>
+        <div class="h-bar" style="height:${Math.max(5, (x.v / maxV) * 40)}px;background:${windColor(x.v)};"></div>
         <div class="h-time">${x.h}</div>
       </div>`).join("");
 
-    // 7d list
+    // 10d list
     const dTimes = (wx.daily && wx.daily.time) || [];
+    const dCodes = (wx.daily && wx.daily.weather_code) || [];
     const dMax = (wx.daily && wx.daily.temperature_2m_max) || [];
     const dMin = (wx.daily && wx.daily.temperature_2m_min) || [];
     const dWind = (wx.daily && wx.daily.wind_speed_10m_max) || [];
@@ -1560,7 +1590,7 @@ async function fetchLiveWeather(port, force) {
         <div><strong>${ds.slice(5)}</strong> <span class="card-note">${td.weekday}</span></div>
         <div><strong style="color:${curColor(td.cur_pct)}">${tLabel}</strong></div>
         <div class="day-mini-bar"><div class="day-mini-fill" style="width:${td.cur_pct}%;background:${curColor(td.cur_pct)};"></div></div>
-        <div style="text-align:right;font-size:12px;">${Math.round(dMin[i] ?? 0)}°/${Math.round(dMax[i] ?? 0)}° · ${Number(dWind[i] ?? 0).toFixed(0)}m/s</div>
+        <div style="text-align:right;font-size:12px;white-space:nowrap;">${wmoSky(dCodes[i]).icon} ${Math.round(dMin[i] ?? 0)}°/${Math.round(dMax[i] ?? 0)}° · ${Number(dWind[i] ?? 0).toFixed(0)}m</div>
       </div>`;
     }).join("");
     $("dailyList").querySelectorAll("[data-doff]").forEach(row => {
