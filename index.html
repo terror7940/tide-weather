@@ -256,125 +256,111 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
     <button class="tab-btn" data-tab="ban">🚫 금지</button>
   </nav>
 
-  <!-- TAB 1: NOW -->
+  <!-- TAB 1: NOW (SLEEK v18) -->
   <section id="tabNow">
-    <div class="card">
-      <div class="card-title">
-        <span>물때 · 조류 세기 (10일)</span>
-        <span class="card-note" id="todayDateNote">-</span>
-      </div>
-      <div class="chip-scroll" id="tide10Strip" style="margin:2px 0 10px;"></div>
-      <div class="tide-hero">
+    <div class="card" style="padding:14px;">
+      <div class="chip-scroll" id="tide10Strip" style="margin:0 0 10px;"></div>
+      <div class="tide-hero" style="margin-bottom:8px;">
         <div>
-          <div class="tide-big" id="todayTide">-</div>
-          <div class="card-note" id="todayLunar" style="margin-top:4px;">음력 -</div>
-          <div class="card-note" id="selDayWx" style="margin-top:4px;font-weight:600;color:var(--accent);"></div>
+          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
+            <span class="tide-big" id="todayTide">-</span>
+            <span class="badge b-mid" id="todayBadge">-</span>
+          </div>
+          <div class="card-note" id="todayLunar" style="margin-top:3px;">음력 -</div>
+          <div class="card-note" id="selDayWx" style="margin-top:2px;font-weight:700;color:var(--accent);"></div>
         </div>
-        <span class="badge b-mid" id="todayBadge">-</span>
+        <div style="text-align:right;">
+          <div class="card-note" id="todayDateNote">-</div>
+          <div class="card-note" id="obsNote" style="margin-top:2px;font-weight:700;">Open-Meteo</div>
+        </div>
       </div>
 
-      <div class="bar-row">
-        <div class="bar-head">
-          <span>조류 흐름 (음력 기준 상대 세기)</span>
-          <span id="curText">-</span>
-        </div>
-        <div class="bar-track">
-          <div class="bar-fill" id="curBar" style="width:0%;"></div>
-        </div>
-        <div class="bar-scale"><span>약함 (조금·무시)</span><span>보통 (중물)</span><span>매우 셈 (사리)</span></div>
-      </div>
-      <div class="disclaimer">※ 조류 흐름 바는 음력 날짜 기반 전국 공통 상대 세기이며, 실제 유속·만조/간조 시각은 해역·지형에 따라 달라집니다.</div>
-      <div class="tide-chart-wrap">
-        <div class="tide-chart-head">
-          <div class="tide-chart-title">🌊 일일 조수간만의 차 곡선 (참고)</div>
-          <div class="tide-chart-meta" id="tideChartMeta">-</div>
-        </div>
-        <svg class="tide-chart-svg" id="tideChartSvg" viewBox="0 0 360 124" preserveAspectRatio="none" aria-label="조수간만의 차 그래프"></svg>
-        <div class="tide-chart-legend">
-          <span id="tideChartLow">간조(낮음)</span>
-          <span>들물·날물 2회 주기 (00시~24시)</span>
-          <span id="tideChartHigh">만조(높음)</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">
-        <span>실시간 바다날씨</span>
-        <span class="card-note" id="obsNote">Open-Meteo</span>
-      </div>
       <div id="wxError" class="disclaimer hide" style="color:#c92a2a;"></div>
 
-      <div class="bar-row" style="margin-top:4px;">
-        <div class="bar-head">
-          <span id="windTitle">바람 · 돌풍</span>
-          <span id="windText">-</span>
-        </div>
-        <div class="bar-track">
-          <div class="bar-fill" id="windBar" style="width:0%;"></div>
-          <div class="bar-gust" id="gustMark" style="left:0%;display:none;" title="돌풍"></div>
-        </div>
-        <div class="bar-scale"><span>0 m/s</span><span>5 (출조 주의)</span><span>10 (강풍)</span><span>15+</span></div>
-      </div>
-
-      <div class="bar-row">
-        <div class="bar-head">
-          <span>파고 (물결 높이)</span>
-          <span id="waveText">-</span>
-        </div>
-        <div class="bar-track">
-          <div class="bar-fill" id="waveBar" style="width:0%;"></div>
-        </div>
-        <div class="bar-scale"><span>0 m</span><span>1.0 m</span><span>2.0 m</span><span>3.0 m+</span></div>
-      </div>
-
-      <div class="stats">
+      <div class="stats" style="margin:10px 0;">
         <div class="stat"><div class="stat-k">기온</div><div class="stat-v" id="stTemp">-</div></div>
         <div class="stat"><div class="stat-k">수온</div><div class="stat-v" id="stSst">-</div></div>
         <div class="stat"><div class="stat-k">파주기</div><div class="stat-v" id="stPeriod">-</div></div>
         <div class="stat"><div class="stat-k">습도</div><div class="stat-v" id="stHum">-</div></div>
       </div>
 
-      <div class="windy-grid">
-        <a class="windy-btn" id="wWind" target="_blank" rel="noopener">💨 Windy 바람</a>
-        <a class="windy-btn" id="wWaves" target="_blank" rel="noopener">🌊 Windy 파고</a>
-        <a class="windy-btn" id="wRain" target="_blank" rel="noopener">🌧 Windy 비</a>
+      <div class="bar-row" style="margin-top:6px;">
+        <div class="bar-head"><span>조류</span><span id="curText">-</span></div>
+        <div class="bar-track"><div class="bar-fill" id="curBar" style="width:0%;"></div></div>
       </div>
+
+      <div class="bar-row" style="margin-top:8px;">
+        <div class="bar-head"><span id="windTitle">바람 · 돌풍</span><span id="windText">-</span></div>
+        <div class="bar-track">
+          <div class="bar-fill" id="windBar" style="width:0%;"></div>
+          <div class="bar-gust" id="gustMark" style="left:0%;display:none;" title="돌풍"></div>
+        </div>
+      </div>
+
+      <div class="bar-row" style="margin-top:8px;">
+        <div class="bar-head"><span>파고</span><span id="waveText">-</span></div>
+        <div class="bar-track"><div class="bar-fill" id="waveBar" style="width:0%;"></div></div>
+      </div>
+
+      <div class="windy-grid" style="margin-top:10px;">
+        <a class="windy-btn" id="wWind" target="_blank" rel="noopener">💨 바람</a>
+        <a class="windy-btn" id="wWaves" target="_blank" rel="noopener">🌊 파고</a>
+        <a class="windy-btn" id="wRain" target="_blank" rel="noopener">🌧 비</a>
+      </div>
+
+      <details style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px;">
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:800;color:var(--accent);list-style:none;">🌊 조수간만의 차 곡선 보기 ▾</summary>
+        <div class="tide-chart-wrap" style="margin-top:8px;">
+          <div class="tide-chart-head">
+            <div class="tide-chart-title">일일 조수간만 (참고)</div>
+            <div class="tide-chart-meta" id="tideChartMeta">-</div>
+          </div>
+          <svg class="tide-chart-svg" id="tideChartSvg" viewBox="0 0 360 124" preserveAspectRatio="none" aria-label="조수간만의 차 그래프"></svg>
+          <div class="tide-chart-legend">
+            <span id="tideChartLow">간조</span>
+            <span>00시~24시</span>
+            <span id="tideChartHigh">만조</span>
+          </div>
+        </div>
+      </details>
     </div>
 
-    <div class="card">
-      <div class="card-title">
-        <span>🐟 어종별 오늘 낚시 지수</span>
-        <span class="card-note" id="spNote">날씨·물때 반영 중</span>
-      </div>
-      <div class="sp-search-wrap">
-        <input class="sp-search" id="spSearch" type="search" placeholder="어종 검색 (예: 감성돔, 감시, 쭈꾸미, 도다리, 벵에돔, 문어)">
-        <button class="sp-search-clear" id="spSearchClear" aria-label="지우기">×</button>
-      </div>
-      <div class="sp-filters" style="flex-wrap:wrap;">
-        <button class="sp-pill active" id="spModeRegion">이 해역 어종</button>
-        <button class="sp-pill" id="spModeAll">전체 43어종</button>
-        <button class="sp-pill" id="spHideBan">금어기 제외</button>
-      </div>
-      <div class="sp-list" id="speciesList"></div>
-      <button class="sp-more-btn hide" id="spMoreBtn"></button>
-      <div class="disclaimer">※ 수산자원관리법 시행령 별표 1·2(2026 기준) 금어기·금지체장 반영. 표층 수온·바람/돌풍·파고·음력 물때·시즌 기준 참고 지수이며, 어종 카드를 누르면 7일치 적합도가 펼쳐져요. 실제 조과는 포인트·채비·저층 수온에 따라 달라요.</div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">
-        <span>시간별 바다날씨 · 풍속 (12시간)</span>
-        <span class="card-note">단위: m/s</span>
+    <div class="card" style="padding:14px;">
+      <div class="card-title" style="margin-bottom:6px;">
+        <span>시간별 바다날씨</span>
+        <span class="card-note">12시간 · m/s</span>
       </div>
       <div class="h-chart" id="hourlyChart"></div>
     </div>
 
-    <div class="card">
-      <div class="card-title">
-        <span>10일 물때 · 예보 (누르면 위에서 바로 보기)</span>
-        <span class="card-note">기온 / 풍속 / 조류</span>
+    <div class="card" style="padding:14px;">
+      <div class="card-title" style="margin-bottom:8px;">
+        <span>🐟 추천 어종 지수</span>
+        <span class="card-note" id="spNote">-</span>
       </div>
-      <div id="dailyList"></div>
+      <div class="sp-search-wrap" style="margin-bottom:6px;">
+        <input class="sp-search" id="spSearch" type="search" placeholder="어종 검색 (예: 감성돔, 쭈꾸미, 문어)">
+        <button class="sp-search-clear" id="spSearchClear" aria-label="지우기">×</button>
+      </div>
+      <div class="sp-filters" style="flex-wrap:wrap;margin-bottom:8px;">
+        <button class="sp-pill active" id="spModeRegion">추천</button>
+        <button class="sp-pill" id="spModeAll">전체 43</button>
+        <button class="sp-pill" id="spHideBan">금어기 제외</button>
+      </div>
+      <div class="sp-list" id="speciesList"></div>
+      <button class="sp-more-btn hide" id="spMoreBtn"></button>
+    </div>
+
+    <details class="card" style="padding:12px 14px;">
+      <summary style="cursor:pointer;font-size:13.5px;font-weight:800;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+        <span>📅 10일 물때 · 예보 한눈에 보기</span>
+        <span class="card-note">펼치기 ▾</span>
+      </summary>
+      <div id="dailyList" style="margin-top:8px;"></div>
+    </details>
+
+    <div class="disclaimer" style="padding:2px 6px 8px;text-align:center;">
+      ※ 조류·어종 지수는 참고용이며, 출항 전 기상청 특보를 확인하세요. (수산자원관리법 2026 기준)
     </div>
   </section>
 
