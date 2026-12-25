@@ -58,7 +58,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .port-chip{flex:0 0 auto;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;}
 .port-chip.active{background:#fff;color:#0b4f8a;border-color:#fff;font-weight:800;}
 
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:var(--surface);padding:4px;border-radius:14px;border:1px solid var(--line);margin-bottom:12px;box-shadow:var(--shadow);}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;background:var(--surface);padding:4px;border-radius:14px;border:1px solid var(--line);margin-bottom:12px;box-shadow:var(--shadow);}
 .tab-btn{border:none;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:8px 2px;border-radius:10px;cursor:pointer;white-space:nowrap;}
 .tab-btn.active{background:var(--accent);color:#fff;}
 
@@ -252,8 +252,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
   <nav class="tabs" role="tablist">
     <button class="tab-btn active" data-tab="now">🌊 날씨</button>
     <button class="tab-btn" data-tab="walk">🚶 워킹</button>
-    <button class="tab-btn" data-tab="diary">📓 다이어리</button>
-    <button class="tab-btn" data-tab="cal">📅 달력</button>
+    <button class="tab-btn" data-tab="cal">📅 달력·기록</button>
     <button class="tab-btn" data-tab="ban">🚫 금지</button>
   </nav>
 
@@ -401,11 +400,23 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
     </div>
   </section>
 
-  <!-- TAB 3: FISHING DIARY -->
-  <section id="tabDiary" class="hide">
+  <!-- TAB 3: CALENDAR + FISHING DIARY (MERGED) -->
+  <section id="tabCal" class="hide">
     <div class="card">
+      <div class="cal-head">
+        <button class="cal-nav" id="calPrev">‹ 이전달</button>
+        <strong id="calTitle" style="font-size:16px;">-</strong>
+        <button class="cal-nav" id="calNext">다음달 ›</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="card-note" style="margin-top:8px;">🎣 표시가 있는 날은 저장된 출조 기록이 있어요. 날짜를 눌러 바로 확인·기록하세요!</div>
+      <div id="calDetail" class="card" style="margin:12px 0 0;background:var(--surface2);box-shadow:none;">
+        <div class="card-note">날짜를 누르면 그날 물때·출조 기록을 한눈에 볼 수 있어요.</div>
+      </div>
+    </div>
+    <div class="card" id="diaryCard">
       <div class="card-title">
-        <span>📓 내 피싱 다이어리</span>
+        <span>📓 내 출조 기록 한눈에</span>
         <span class="card-note" id="diaryCountNote">본인 전용 저장</span>
       </div>
       <div class="diary-stats">
@@ -448,21 +459,6 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
       <input class="search-input" id="dSearch" type="search" placeholder="항구·어종·채비·장비·메모 검색" autocomplete="off">
       <div id="dList"></div>
       <div class="disclaimer">※ 기록은 민성님 <strong>본인 기기(브라우저)에만 저장</strong>돼요. 위 <strong>백업 저장</strong>으로 언제든 파일로 보관할 수 있어요.</div>
-    </div>
-  </section>
-
-  <!-- TAB 4: CALENDAR -->
-  <section id="tabCal" class="hide">
-    <div class="card">
-      <div class="cal-head">
-        <button class="cal-nav" id="calPrev">‹ 이전달</button>
-        <strong id="calTitle" style="font-size:16px;">-</strong>
-        <button class="cal-nav" id="calNext">다음달 ›</button>
-      </div>
-      <div class="cal-grid" id="calGrid"></div>
-      <div id="calDetail" class="card" style="margin:12px 0 0;background:var(--surface2);box-shadow:none;">
-        <div class="card-note">날짜를 누르면 그날 물때·조류 세기를 자세히 볼 수 있어요.</div>
-      </div>
     </div>
   </section>
 
@@ -1113,7 +1109,6 @@ function renderWalkPoints() {
       document.querySelectorAll(".tab-btn").forEach(x => x.classList.toggle("active", x.dataset.tab === "now"));
       $("tabNow").classList.remove("hide");
       $("tabWalk").classList.add("hide");
-      $("tabDiary").classList.add("hide");
       $("tabCal").classList.add("hide");
       $("tabBan").classList.add("hide");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1672,12 +1667,57 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest(".search-row")) $("searchDrop").style.display = "none";
 });
 
+let calSelectedDate = "";
+function renderCalDetail(ds) {
+  calSelectedDate = ds;
+  const td = tideForDate(new Date(ds + "T00:00:00"));
+  const entries = (typeof loadDiaryEntries === "function" ? loadDiaryEntries() : []).filter(e => e.date === ds);
+  const tripsHtml = entries.length ? entries.map(e => `
+    <div style="margin-top:8px;padding:10px;border-radius:10px;background:var(--surface);border:1px solid var(--line);font-size:12.5px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>${escHtml(e.type === "워킹" ? "🚶" : "🚢")} ${escHtml(e.point || "출조")}</strong>
+        <span style="color:var(--accent);font-weight:800;">${[e.species, e.species2].filter(Boolean).map(escHtml).join(" · ")}${Number(e.count) > 0 ? " " + Number(e.count) + "수" : ""}</span>
+      </div>
+      ${e.tackle ? `<div style="margin-top:4px;color:var(--muted);">채비: ${escHtml(e.tackle)}</div>` : ""}
+      ${e.memo ? `<div style="margin-top:3px;">${escHtml(e.memo)}</div>` : ""}
+    </div>`).join("") : `<div class="card-note" style="margin-top:8px;">아직 이 날 출조 기록이 없어요.</div>`;
+  $("calDetail").innerHTML = `
+    <div class="tide-hero">
+      <div>
+        <strong>${ds} (${td.weekday}) · 음력 ${td.lunar}</strong>
+        <div style="font-size:20px;font-weight:900;margin-top:4px;color:${curColor(td.cur_pct)}">
+          ${(activePort.mode === 7 || activePort.system === "7") ? td.w7 : td.e8} (${td.badge})
+        </div>
+      </div>
+      <div class="card-note">서해 ${td.w7} / 남·동·제주 ${td.e8}</div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-head"><span>조류 상대 세기</span><span>${td.cur_pct}% · ${td.cur_label}</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${td.cur_pct}%;background:${curColor(td.cur_pct)};"></div></div>
+    </div>
+    <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px;">
+      <strong style="font-size:13px;">🎣 이 날 출조 기록 (${entries.length}건)</strong>
+      ${tripsHtml}
+      <button type="button" class="d-btn-p" id="calAddDiaryBtn" style="width:100%;margin-top:10px;">+ ${ds} 출조 기록 쓰기</button>
+    </div>`;
+  const btn = $("calAddDiaryBtn");
+  if (btn) btn.onclick = () => {
+    openDForm(null);
+    $("dDate").value = ds;
+    if (typeof fillDiaryForDate === "function") fillDiaryForDate(ds, true);
+    $("diaryCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+}
 function renderCalendar() {
   $("calTitle").textContent = `${calYear}년 ${calMonth + 1}월`;
   const grid = $("calGrid");
   const todayIso = new Date().toISOString().slice(0, 10);
   const firstDow = new Date(calYear, calMonth, 1).getDay();
   const days = new Date(calYear, calMonth + 1, 0).getDate();
+  const diaryByDate = {};
+  (typeof loadDiaryEntries === "function" ? loadDiaryEntries() : []).forEach(e => {
+    if (e.date) diaryByDate[e.date] = (diaryByDate[e.date] || 0) + 1;
+  });
   let html = ["일","월","화","수","목","금","토"].map(d => `<div class="cal-dow">${d}</div>`).join("");
   for (let i = 0; i < firstDow; i++) html += `<div class="cal-cell empty"></div>`;
   for (let day = 1; day <= days; day++) {
@@ -1685,8 +1725,10 @@ function renderCalendar() {
     const td = tideForDate(dt);
     const lbl = (activePort.mode === 7 || activePort.system === "7") ? td.w7 : td.e8;
     const isToday = td.date === todayIso;
-    html += `<div class="cal-cell${isToday ? " today" : ""}" data-d="${td.date}">
-      <div class="cal-d">${day}</div>
+    const isSel = td.date === calSelectedDate;
+    const cnt = diaryByDate[td.date] || 0;
+    html += `<div class="cal-cell${isToday ? " today" : ""}" data-d="${td.date}" style="${isSel ? "outline:2px solid var(--accent);outline-offset:-2px;" : ""}">
+      <div class="cal-d">${day}${cnt ? ` <span style="font-size:10px;">🎣</span>` : ""}</div>
       <div class="cal-t" style="color:${curColor(td.cur_pct)}">${lbl}</div>
       <div class="cal-bar" style="background:${curColor(td.cur_pct)};opacity:${Math.max(0.25, td.cur_pct / 100)}"></div>
     </div>`;
@@ -1694,22 +1736,8 @@ function renderCalendar() {
   grid.innerHTML = html;
   grid.querySelectorAll(".cal-cell[data-d]").forEach(el => {
     el.onclick = () => {
-      const ds = el.dataset.d;
-      const td = tideForDate(new Date(ds + "T00:00:00"));
-      $("calDetail").innerHTML = `
-        <div class="tide-hero">
-          <div>
-            <strong>${ds} (${td.weekday}) · 음력 ${td.lunar}</strong>
-            <div style="font-size:20px;font-weight:900;margin-top:4px;color:${curColor(td.cur_pct)}">
-              ${(activePort.mode === 7 || activePort.system === "7") ? td.w7 : td.e8} (${td.badge})
-            </div>
-          </div>
-          <div class="card-note">서해 ${td.w7} / 남·동·제주 ${td.e8}</div>
-        </div>
-        <div class="bar-row">
-          <div class="bar-head"><span>조류 상대 세기</span><span>${td.cur_pct}% · ${td.cur_label}</span></div>
-          <div class="bar-track"><div class="bar-fill" style="width:${td.cur_pct}%;background:${curColor(td.cur_pct)};"></div></div>
-        </div>`;
+      renderCalDetail(el.dataset.d);
+      renderCalendar();
     };
   });
 }
@@ -1749,11 +1777,10 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     const t = btn.dataset.tab;
     $("tabNow").classList.toggle("hide", t !== "now");
     $("tabWalk").classList.toggle("hide", t !== "walk");
-    $("tabDiary").classList.toggle("hide", t !== "diary");
     $("tabCal").classList.toggle("hide", t !== "cal");
     $("tabBan").classList.toggle("hide", t !== "ban");
     if (t === "walk") { renderWalkFilters(); renderWalkPoints(); }
-    if (t === "diary") renderDiary();
+    if (t === "cal") { renderDiary(); renderCalendar(); if (calSelectedDate) renderCalDetail(calSelectedDate); }
   };
 });
 
@@ -1902,6 +1929,7 @@ function openDForm(entry) {
 }
 function closeDForm() { dEditingId = null; $("dForm").classList.add("hide"); $("dToggleFormBtn").textContent = "+ 새 조과 기록하기"; $("dSaveBtn").textContent = "기록 저장"; }
 function renderDiary() {
+  if (typeof renderCalendar === "function") { try { renderCalendar(); if (calSelectedDate) renderCalDetail(calSelectedDate); } catch {} }
   const all = loadDiaryEntries();
   const totalCatch = all.reduce((s, x) => s + (parseInt(x.count, 10) || 0), 0);
   const spMap = {};
