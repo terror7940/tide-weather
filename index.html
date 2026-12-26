@@ -289,23 +289,23 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 
       <div class="bar-row" style="margin-top:6px;">
         <div class="bar-head"><span>조류</span><span id="curText">-</span></div>
-        <div id="curBadge" style="font-size:13px;font-weight:800;margin-top:2px;">-</div>
-        <div class="bar-track" style="display:none;"><div class="bar-fill" id="curBar" style="width:0%;"></div></div>
+        <div id="curBadge" style="font-size:13px;font-weight:800;margin:2px 0 4px;">-</div>
+        <div class="bar-track" style="background:#e7f5ff;border-color:#a5d8ff;"><div class="bar-fill" id="curBar" style="width:0%;background:linear-gradient(90deg,#0077b6,#48cae4);"></div></div>
       </div>
 
       <div class="bar-row" style="margin-top:8px;">
         <div class="bar-head"><span id="windTitle">바람 · 돌풍</span><span id="windText">-</span></div>
-        <div id="windBadge" style="font-size:13px;font-weight:800;margin-top:2px;">-</div>
-        <div class="bar-track" style="display:none;">
-          <div class="bar-fill" id="windBar" style="width:0%;"></div>
+        <div id="windBadge" style="font-size:13px;font-weight:800;margin:2px 0 4px;">-</div>
+        <div class="bar-track" style="background:#fff4e6;border-color:#ffd8a8;">
+          <div class="bar-fill" id="windBar" style="width:0%;background:linear-gradient(90deg,#f59f00,#ff922b);"></div>
           <div class="bar-gust" id="gustMark" style="left:0%;display:none;" title="돌풍"></div>
         </div>
       </div>
 
       <div class="bar-row" style="margin-top:8px;">
         <div class="bar-head"><span>파고</span><span id="waveText">-</span></div>
-        <div id="waveBadge" style="font-size:13px;font-weight:800;margin-top:2px;">-</div>
-        <div class="bar-track" style="display:none;"><div class="bar-fill" id="waveBar" style="width:0%;"></div></div>
+        <div id="waveBadge" style="font-size:13px;font-weight:800;margin:2px 0 4px;">-</div>
+        <div class="bar-track" style="background:#e6fcf5;border-color:#96f2d7;"><div class="bar-fill" id="waveBar" style="width:0%;background:linear-gradient(90deg,#0ca678,#38d9a9);"></div></div>
       </div>
 
       <div class="windy-grid" style="margin-top:10px;">
@@ -639,7 +639,7 @@ function renderTodayTide() {
   b.className = "badge " + (t.strength === "very_high" ? "b-vhigh" : t.strength === "high" ? "b-high" : t.strength === "low" ? "b-low" : "b-mid");
   $("curText").textContent = `${t.cur_pct}% · ${t.cur_label}`;
   $("curBar").style.width = t.cur_pct + "%";
-  $("curBar").style.background = curColor(t.cur_pct);
+  $("curBar").style.background = "linear-gradient(90deg,#0077b6,#48cae4)";
 
   $("wWind").href = `https://www.windy.com/?${activePort.lat},${activePort.lon},10`;
   $("wWaves").href = `https://www.windy.com/-Waves-waves?waves,${activePort.lat},${activePort.lon},10`;
@@ -1681,13 +1681,13 @@ async function fetchLiveWeather(port, force) {
     $("windTitle").textContent = `바람 (${wd}) · 돌풍`;
     $("windText").textContent = (wg > ws + 0.1) ? `${ws.toFixed(1)} m/s (돌풍 ${wg.toFixed(1)})` : `${ws.toFixed(1)} m/s`;
     $("windBar").style.width = Math.min(100, (ws / 15) * 100) + "%";
-    $("windBar").style.background = windColor(ws);
+    $("windBar").style.background = "linear-gradient(90deg,#f59f00,#ff922b)";
     const wMood = ws < 4 ? "😄 좋음" : ws < 7 ? "🙂 보통" : ws < 10 ? "😟 주의" : "😣 나쁨";
     if ($("windBadge")) $("windBadge").textContent = `${wMood} · ${ws.toFixed(1)} m/s`;
     if ($("waveBadge")) $("waveBadge").textContent = wh != null ? `${wh < 0.5 ? "😄 좋음" : wh < 1.0 ? "🙂 보통" : wh < 1.5 ? "😟 주의" : "😣 나쁨"} · ${wh.toFixed(1)} m` : "정보 없음";
     if ($("curBadge")) {
       const cPct = Number(tideForDate(new Date()).cur_pct ?? 50);
-      $("curBadge").textContent = `${(cPct >= 25 && cPct <= 70) ? "😄 좋음" : cPct > 85 ? "😟 강함" : "🙂 보통"} · 조류 ${cPct}%`;
+      $("curBadge").textContent = `${(cPct >= 25 && cPct <= 70) ? "😄 좋음" : cPct >= 80 ? "😟 셈" : "🙂 보통"} · 조류 ${cPct}%`;
     }
     $("gustMark").style.display = "block";
     $("gustMark").style.left = Math.min(99, (wg / 15) * 100) + "%";
@@ -1695,7 +1695,7 @@ async function fetchLiveWeather(port, force) {
     if (wh != null) {
       $("waveText").textContent = `${wh.toFixed(2)} m`;
       $("waveBar").style.width = Math.min(100, (wh / 3) * 100) + "%";
-      $("waveBar").style.background = wh >= 2 ? "#c92a2a" : (wh >= 1.2 ? "#e8590c" : "#1971c2");
+      $("waveBar").style.background = "linear-gradient(90deg,#0ca678,#38d9a9)";
     } else {
       $("waveText").textContent = "내륙/해역 정보 없음";
       $("waveBar").style.width = "0%";
