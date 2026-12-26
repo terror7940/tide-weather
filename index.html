@@ -608,7 +608,7 @@ function renderTodayTide() {
     }
     strip.innerHTML = chips;
     strip.querySelectorAll("[data-toff]").forEach(btn => {
-      btn.onclick = () => { selectedTideOffset = Number(btn.dataset.toff) || 0; renderTodayTide(); };
+      btn.onclick = () => { selectedTideOffset = Number(btn.dataset.toff) || 0; renderTodayTide(); renderSpeciesPanel(); };
     });
   }
   const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + selectedTideOffset);
@@ -1513,11 +1513,13 @@ function renderSpeciesPanel() {
       return b.ev.score - a.ev.score;
     });
 
+  const windLabel = ctx.ws != null ? `풍속 ${ctx.ws.toFixed(1)}m/s` : "바람 정보 없음";
+  const sstLabel = ctx.sst != null ? `수온 ${ctx.sst.toFixed(1)}°` : "물때·시즌 기준";
   $("spNote").textContent = q
-    ? `${dateBadge}검색 ${items.length}종`
+    ? `${dateBadge}검색 ${items.length}종 · ${windLabel}`
     : (speciesMode === "region"
-      ? `${dateBadge}${sigLabel} TOP 5 · ${ctx.sst != null ? "수온 " + ctx.sst.toFixed(1) + "°" : "물때·시즌 기준"}`
-      : `${dateBadge}전체 ${items.length}종 · ${ctx.sst != null ? "수온 " + ctx.sst.toFixed(1) + "°" : "물때·시즌 기준"}`);
+      ? `${dateBadge}${sigLabel} TOP 5 · ${windLabel} · ${sstLabel}`
+      : `${dateBadge}전체 ${items.length}종 · ${windLabel} · ${sstLabel}`);
   $("spModeRegion").classList.toggle("active", !q && speciesMode === "region");
   $("spModeRegion").textContent = sigLabel;
   $("spModeAll").classList.toggle("active", !q && speciesMode === "all");
@@ -1727,7 +1729,7 @@ async function fetchLiveWeather(port, force) {
       </div>`;
     }).join("");
     $("dailyList").querySelectorAll("[data-doff]").forEach(row => {
-      row.onclick = () => { selectedTideOffset = Number(row.dataset.doff) || 0; renderTodayTide(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+      row.onclick = () => { selectedTideOffset = Number(row.dataset.doff) || 0; renderTodayTide(); renderSpeciesPanel(); window.scrollTo({ top: 0, behavior: "smooth" }); };
     });
     renderTodayTide();
   } catch (err) {
