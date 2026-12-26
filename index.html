@@ -1346,12 +1346,39 @@ const PORT_SPECIES = {
   "ulleung": ["bangeo","busiri","doldom","benge","salojing"],
   "dokdo": ["bangeo","busiri","doldom","benge","salojing"]
 };
-const SIGNATURE_SPECIES = {
-  "서해": ["urock", "gwangeo", "jukkumi", "gapojing", "gamseong", "chamdom", "nongeo", "noraemi", "dodari", "mineo"],
-  "남해": ["deepgapo", "gamseong", "bollak", "muni", "chamdom", "galchi", "urock", "benge", "doldom", "chammuneo"],
-  "동해": ["bollak", "gajami", "bangeo", "imyeonsu", "hakkkong", "urock", "gamseong", "salojing", "daemuneo", "daegu"],
-  "제주": ["deepgapo", "benge", "muni", "hanchi", "bangeo", "galchi", "chamdom", "doldom", "busiri", "okdom"]
+const BOAT_SEASON_SPECIES = {
+  "서해": {
+    spring: ["urock", "dodari", "gwangeo", "noraemi", "chamdom", "gapojing"],
+    summer: ["gwangeo", "mineo", "chamdom", "urock", "nongeo", "chammuneo"],
+    autumn: ["jukkumi", "gapojing", "gwangeo", "chamjogi", "samchi", "chammuneo"],
+    winter: ["urock", "daegu", "chamdom", "dodari", "noraemi", "chamhongeo"]
+  },
+  "남해": {
+    spring: ["chamdom", "yeolgi", "bollak", "deepgapo", "gapojing", "muni"],
+    summer: ["hanchi", "chammuneo", "galchi", "busiri", "chamdom", "muni"],
+    autumn: ["galchi", "muni", "chammuneo", "gapojing", "chamdom", "samchi"],
+    winter: ["deepgapo", "chamdom", "yeolgi", "bollak", "bangeo", "daegu"]
+  },
+  "동해": {
+    spring: ["gajami", "daegu", "imyeonsu", "yeolgi", "urock", "yonggajami"],
+    summer: ["salojing", "daemuneo", "gajami", "daegu", "bangeo", "busiri"],
+    autumn: ["salojing", "daemuneo", "bangeo", "samchi", "gajami", "daegu"],
+    winter: ["daegu", "bangeo", "yonggajami", "daemuneo", "imyeonsu", "yeolgi"]
+  },
+  "제주": {
+    spring: ["chamdom", "okdom", "busiri", "deepgapo", "bangeo", "doldom"],
+    summer: ["hanchi", "galchi", "okdom", "busiri", "muni", "ssangdom"],
+    autumn: ["galchi", "muni", "hanchi", "busiri", "chamdom", "okdom"],
+    winter: ["bangeo", "galchi", "okdom", "deepgapo", "chamdom", "yeolgi"]
+  }
 };
+function seasonInfoForDate(d) {
+  const m = d.getMonth() + 1;
+  if (m >= 3 && m <= 5) return { key: "spring", label: "봄" };
+  if (m >= 6 && m <= 8) return { key: "summer", label: "여름" };
+  if (m >= 9 && m <= 11) return { key: "autumn", label: "가을" };
+  return { key: "winter", label: "겨울" };
+}
 
 let speciesMode = "region";
 let hideBannedSpecies = false;
@@ -1489,9 +1516,9 @@ function renderSpeciesPanel() {
   const q = speciesQuery.trim().toLowerCase();
 
   const curRegion = port.region || "서해";
-  const portPick = PORT_SPECIES[port.id];
-  const sigOrder = portPick ? [...portPick, ...(SIGNATURE_SPECIES[curRegion] || []).filter(id => !portPick.includes(id))] : (SIGNATURE_SPECIES[curRegion] || []);
-  const sigLabel = portPick ? `${port.name} 추천` : `${curRegion} 대표`;
+  const sInfo = seasonInfoForDate(today);
+  const sigOrder = (BOAT_SEASON_SPECIES[curRegion] && BOAT_SEASON_SPECIES[curRegion][sInfo.key]) || BOAT_SEASON_SPECIES["서해"].winter;
+  const sigLabel = `${curRegion} ${sInfo.label} 선상`;
 
   let items = SPECIES_DATA
     .filter(sp => {
@@ -1534,7 +1561,7 @@ function renderSpeciesPanel() {
   if (moreBtn) {
     if (!q && items.length > 5) {
       moreBtn.classList.remove("hide");
-      moreBtn.textContent = speciesShowAll ? "접기 (대표 5종만 보기)" : `나머지 ${items.length - 5}개 어종 더 보기 (총 ${items.length}종)`;
+      moreBtn.textContent = speciesShowAll ? `접기 (${sInfo.label} 선상 5종만 보기)` : `나머지 ${items.length - 5}개 어종 더 보기 (총 ${items.length}종)`;
     } else {
       moreBtn.classList.add("hide");
     }
