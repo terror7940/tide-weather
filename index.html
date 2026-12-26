@@ -289,12 +289,14 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 
       <div class="bar-row" style="margin-top:6px;">
         <div class="bar-head"><span>조류</span><span id="curText">-</span></div>
-        <div class="bar-track"><div class="bar-fill" id="curBar" style="width:0%;"></div></div>
+        <div id="curBadge" style="font-size:13px;font-weight:800;margin-top:2px;">-</div>
+        <div class="bar-track" style="display:none;"><div class="bar-fill" id="curBar" style="width:0%;"></div></div>
       </div>
 
       <div class="bar-row" style="margin-top:8px;">
         <div class="bar-head"><span id="windTitle">바람 · 돌풍</span><span id="windText">-</span></div>
-        <div class="bar-track">
+        <div id="windBadge" style="font-size:13px;font-weight:800;margin-top:2px;">-</div>
+        <div class="bar-track" style="display:none;">
           <div class="bar-fill" id="windBar" style="width:0%;"></div>
           <div class="bar-gust" id="gustMark" style="left:0%;display:none;" title="돌풍"></div>
         </div>
@@ -302,7 +304,8 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 
       <div class="bar-row" style="margin-top:8px;">
         <div class="bar-head"><span>파고</span><span id="waveText">-</span></div>
-        <div class="bar-track"><div class="bar-fill" id="waveBar" style="width:0%;"></div></div>
+        <div id="waveBadge" style="font-size:13px;font-weight:800;margin-top:2px;">-</div>
+        <div class="bar-track" style="display:none;"><div class="bar-fill" id="waveBar" style="width:0%;"></div></div>
       </div>
 
       <div class="windy-grid" style="margin-top:10px;">
@@ -1648,10 +1651,17 @@ async function fetchLiveWeather(port, force) {
     const wp = mc.wave_period != null ? Number(mc.wave_period) : null;
     const sst = mc.sea_surface_temperature != null ? Number(mc.sea_surface_temperature) : null;
 
-    $("windTitle").textContent = `바람 (${wd}) · 돌풍 눈금`;
+    $("windTitle").textContent = `바람 (${wd}) · 돌풍`;
     $("windText").textContent = (wg > ws + 0.1) ? `${ws.toFixed(1)} m/s (돌풍 ${wg.toFixed(1)})` : `${ws.toFixed(1)} m/s`;
     $("windBar").style.width = Math.min(100, (ws / 15) * 100) + "%";
     $("windBar").style.background = windColor(ws);
+    const wMood = ws < 4 ? "😄 좋음" : ws < 7 ? "🙂 보통" : ws < 10 ? "😟 주의" : "😣 나쁨";
+    if ($("windBadge")) $("windBadge").textContent = `${wMood} · ${ws.toFixed(1)} m/s`;
+    if ($("waveBadge")) $("waveBadge").textContent = wh != null ? `${wh < 0.5 ? "😄 좋음" : wh < 1.0 ? "🙂 보통" : wh < 1.5 ? "😟 주의" : "😣 나쁨"} · ${wh.toFixed(1)} m` : "정보 없음";
+    if ($("curBadge")) {
+      const cPct = Number(tideForDate(new Date()).cur_pct ?? 50);
+      $("curBadge").textContent = `${(cPct >= 25 && cPct <= 70) ? "😄 좋음" : cPct > 85 ? "😟 강함" : "🙂 보통"} · 조류 ${cPct}%`;
+    }
     $("gustMark").style.display = "block";
     $("gustMark").style.left = Math.min(99, (wg / 15) * 100) + "%";
 
@@ -1689,15 +1699,19 @@ async function fetchLiveWeather(port, force) {
       sky: wmoSky(hCodes[startIdx + i])
     }));
     const maxV = Math.max(6, ...slice.map(x => x.v));
-    $("hourlyChart").innerHTML = slice.map(x => `
-      <div class="h-col">
+    $("hourlyChart").innerHTML = slice.map(x => {
+      const mood = x.v < 4 ? "😄" : x.v < 7 ? "🙂" : x.v < 10 ? "😟" : "😣";
+      const moodLbl = x.v < 4 ? "좋음" : x.v < 7 ? "보통" : x.v < 10 ? "주의" : "나쁨";
+      return `<div class="h-col">
         <div class="h-sky">${x.sky.icon}</div>
         <div class="h-sky-lbl">${x.sky.label === "대체로 맑음" ? "맑음" : x.sky.label}</div>
         <div class="h-temp">${x.t != null ? x.t + "°" : "-"}</div>
+        <div style="font-size:18px;line-height:1.2;margin:2px 0;" title="${moodLbl}">${mood}</div>
+        <div class="h-val" style="color:${windColor(x.v)};font-weight:800;">${moodLbl}</div>
         <div class="h-val">${x.v.toFixed(0)}m</div>
-        <div class="h-bar" style="height:${Math.max(5, (x.v / maxV) * 40)}px;background:${windColor(x.v)};"></div>
         <div class="h-time">${x.h}</div>
-      </div>`).join("");
+      </div>`;
+    }).join("");
 
     // 10d list
     const dTimes = (wx.daily && wx.daily.time) || [];
