@@ -40,7 +40,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;}
 .hero-title{font-size:20px;font-weight:800;letter-spacing:-.3px;}
 .hero-sub{font-size:12px;opacity:.85;margin-top:2px;}
-.refresh-btn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;}
+.refresh-btn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;}
 .refresh-btn:active{transform:scale(.96);}
 
 .search-row{position:relative;margin-bottom:10px;}
@@ -616,7 +616,7 @@ function renderTodayTide() {
   }
   const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + selectedTideOffset);
   const t = tideForDate(target);
-  const sys = is7 ? "서해(7물)" : "남·동·제주(8물)";
+  const sys = is7 ? "서해 7물식" : "남·동·제주 8물식";
   $("heroPort").textContent = "🌊 " + activePort.name;
   $("todayDateNote").textContent = `${t.date} (${t.weekday})${selectedTideOffset === 0 ? " · 오늘" : ""}`;
   $("todayTide").textContent = is7 ? t.w7 : t.e8;
@@ -631,7 +631,7 @@ function renderTodayTide() {
         parts.push(`풍속 ${dayObj.ws.toFixed(1)}m/s${g}`);
       }
       if (dayObj.wh != null) parts.push(`파고 ${dayObj.wh.toFixed(1)}m`);
-      wxEl.textContent = `예보: ${parts.join(" · ")}`;
+      wxEl.textContent = `${selectedTideOffset === 0 ? "오늘 최대 예보" : "예보"}: ${parts.join(" · ")}`;
     } else wxEl.textContent = "";
   }
   const b = $("todayBadge");
@@ -1645,7 +1645,7 @@ async function fetchLiveWeather(port, force) {
   $("wxError").classList.add("hide");
   const cacheKey = `tw_wx_v3_${port.id}`;
   const is7 = port.mode === 7 || port.system === "7";
-  const sys = is7 ? "서해(7물)" : "남·동·제주(8물)";
+  const sys = is7 ? "서해 7물식" : "남·동·제주 8물식";
   let wx = null, mar = null, fromCache = false;
   if (!force) {
     try {
@@ -1926,6 +1926,25 @@ function renderCalendar() {
 }
 $("calPrev").onclick = () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); };
 $("calNext").onclick = () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); };
+(function bindCalSwipe() {
+  const el = $("calGrid");
+  if (!el) return;
+  let sx = 0, sy = 0, active = false;
+  el.addEventListener("touchstart", e => {
+    if (e.touches.length !== 1) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; active = true;
+  }, { passive: true });
+  el.addEventListener("touchend", e => {
+    if (!active || !e.changedTouches.length) return;
+    active = false;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      if (dx < 0) $("calNext").click();
+      else $("calPrev").click();
+    }
+  }, { passive: true });
+})();
 
 function renderSidos() {
   const sidos = ["전체", ...Array.from(new Set(BAN_ZONES.map(z => z.sido)))];
