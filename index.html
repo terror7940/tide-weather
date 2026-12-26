@@ -620,7 +620,7 @@ function renderTodayTide() {
   $("heroPort").textContent = "🌊 " + activePort.name;
   $("todayDateNote").textContent = `${t.date} (${t.weekday})${selectedTideOffset === 0 ? " · 오늘" : ""}`;
   $("todayTide").textContent = is7 ? t.w7 : t.e8;
-  $("todayLunar").textContent = `음력 ${t.lunar} · ${sys}`;
+  $("todayLunar").textContent = `음력 ${t.lunar} · 서해식 ${t.w7} · 남해식 ${t.e8} · 동해식 ${t.e8}`;
   const wxEl = $("selDayWx");
   if (wxEl) {
     const dayObj = lastWxCtx && Array.isArray(lastWxCtx.daily) ? lastWxCtx.daily.find(d => d.ds === t.date) : null;
@@ -1872,7 +1872,7 @@ function renderCalDetail(ds) {
           ${(activePort.mode === 7 || activePort.system === "7") ? td.w7 : td.e8} (${td.badge})
         </div>
       </div>
-      <div class="card-note">서해 ${td.w7} / 남·동·제주 ${td.e8}</div>
+      <div class="card-note">서해식 ${td.w7} · 남해식 ${td.e8} · 동해식 ${td.e8}</div>
     </div>
     <div class="bar-row">
       <div class="bar-head"><span>조류 상대 세기</span><span>${td.cur_pct}% · ${td.cur_label}</span></div>
