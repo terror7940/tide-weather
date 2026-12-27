@@ -1703,7 +1703,7 @@ function renderSpeciesPanel() {
   const targetTd = tideForDate(today);
   const rawCtx = lastWxCtx || { ws: null, wg: null, wh: null, sst: null, daily: [] };
   const matchedDay = (selectedTideOffset > 0 && Array.isArray(rawCtx.daily)) ? rawCtx.daily.find(d => d.ds === targetTd.date) : null;
-  const ctx = matchedDay ? { ws: matchedDay.ws, wg: matchedDay.wg, wh: matchedDay.wh, sst: rawCtx.sst, daily: rawCtx.daily } : rawCtx;
+  const ctx = matchedDay ? { ws: matchedDay.ws, wg: matchedDay.wg, wh: matchedDay.wh, sst: (matchedDay.sstAvg != null ? matchedDay.sstAvg : rawCtx.sst), daily: rawCtx.daily } : rawCtx;
   const dateBadge = selectedTideOffset > 0 ? `${targetTd.date.slice(5)}(${targetTd.weekday}) · ` : "";
   const q = speciesQuery.trim().toLowerCase();
 
