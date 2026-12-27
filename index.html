@@ -303,7 +303,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
       </div>
 
       <div class="bar-row" style="margin-top:8px;">
-        <div class="bar-head"><span>파고</span><span id="waveText">-</span></div>
+        <div class="bar-head"><span id="waveTitle">파고</span><span id="waveText">-</span></div>
         <div id="waveBadge" style="font-size:13px;font-weight:800;margin:2px 0 4px;">-</div>
         <div class="bar-track" style="background:#e6fcf5;border-color:#96f2d7;"><div class="bar-fill" id="waveBar" style="width:0%;background:linear-gradient(90deg,#0ca678,#38d9a9);"></div></div>
       </div>
@@ -334,7 +334,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
     <div class="card" style="padding:14px;">
       <div class="card-title" style="margin-bottom:6px;">
         <span>시간별 바다날씨</span>
-        <span class="card-note">12시간 · m/s</span>
+        <span class="card-note" id="hourlyNote">12시간 · m/s</span>
       </div>
       <div class="h-chart" id="hourlyChart"></div>
     </div>
@@ -593,6 +593,35 @@ function renderQuickPorts() {
   }
 }
 
+function curMood(pct) {
+  const p = Number(pct);
+  const v = Number.isFinite(p) ? p : 50;
+  if (v >= 72) return "😟 셈";
+  if (v >= 40) return "🙂 보통";
+  return "😄 좋음";
+}
+function windMood(ws) {
+  return ws < 4 ? "😄 좋음" : ws < 7 ? "🙂 보통" : ws < 10 ? "😟 주의" : "😣 나쁨";
+}
+function waveMood(wh) {
+  return wh < 0.5 ? "😄 좋음" : wh < 1.0 ? "🙂 보통" : wh < 1.5 ? "😟 주의" : "😣 나쁨";
+}
+function fmtMD(dateStr) {
+  const s = String(dateStr || "");
+  if (s.length < 10) return s;
+  return `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`;
+}
+function fmtDayMax(day) {
+  if (!day) return "";
+  const parts = [];
+  if (day.ws != null) {
+    const g = (day.wg != null && day.wg > day.ws + 0.1) ? `(돌풍 ${day.wg.toFixed(1)})` : "";
+    parts.push(`풍속 ${day.ws.toFixed(1)}m/s${g}`);
+  }
+  if (day.wh != null) parts.push(`파고 ${day.wh.toFixed(1)}m`);
+  return parts.join(" · ");
+}
+
 let selectedTideOffset = 0;
 function renderTodayTide() {
   const now = new Date();
@@ -616,28 +645,15 @@ function renderTodayTide() {
   }
   const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + selectedTideOffset);
   const t = tideForDate(target);
-  const sys = is7 ? "서해 7물식" : "남·동·제주 8물식";
   $("heroPort").textContent = "🌊 " + activePort.name;
   $("todayDateNote").textContent = `${t.date} (${t.weekday})${selectedTideOffset === 0 ? " · 오늘" : ""}`;
   $("todayTide").textContent = is7 ? t.w7 : t.e8;
   $("todayLunar").textContent = `음력 ${t.lunar} · 서해식 ${t.w7} · 남해식 ${t.e8} · 동해식 ${t.e8}`;
-  const wxEl = $("selDayWx");
-  if (wxEl) {
-    const dayObj = lastWxCtx && Array.isArray(lastWxCtx.daily) ? lastWxCtx.daily.find(d => d.ds === t.date) : null;
-    if (dayObj && (dayObj.ws != null || dayObj.wh != null)) {
-      const parts = [];
-      if (dayObj.ws != null) {
-        const g = (dayObj.wg != null && dayObj.wg > dayObj.ws + 0.1) ? `(돌풍 ${dayObj.wg.toFixed(1)})` : "";
-        parts.push(`풍속 ${dayObj.ws.toFixed(1)}m/s${g}`);
-      }
-      if (dayObj.wh != null) parts.push(`파고 ${dayObj.wh.toFixed(1)}m`);
-      wxEl.textContent = `${selectedTideOffset === 0 ? "오늘 최대 예보" : "예보"}: ${parts.join(" · ")}`;
-    } else wxEl.textContent = "";
-  }
   const b = $("todayBadge");
   b.textContent = t.badge;
   b.className = "badge " + (t.strength === "very_high" ? "b-vhigh" : t.strength === "high" ? "b-high" : t.strength === "low" ? "b-low" : "b-mid");
   $("curText").textContent = `${t.cur_pct}% · ${t.cur_label}`;
+  $("curBadge").textContent = `${curMood(t.cur_pct)} · 조류 ${t.cur_pct}%`;
   $("curBar").style.width = t.cur_pct + "%";
   $("curBar").style.background = "linear-gradient(90deg,#0077b6,#48cae4)";
 
@@ -645,7 +661,183 @@ function renderTodayTide() {
   $("wWaves").href = `https://www.windy.com/-Waves-waves?waves,${activePort.lat},${activePort.lon},10`;
   $("wRain").href = `https://www.windy.com/-Rain-thunder-rain?rain,${activePort.lat},${activePort.lon},10`;
   renderTideRangeChart(t, activePort);
+  renderWeatherView();
   if (typeof renderSpeciesPanel === "function") renderSpeciesPanel();
+}
+
+function renderHourlyChart(t, isToday) {
+  const ctx = lastWxCtx;
+  const el = $("hourlyChart");
+  const note = $("hourlyNote");
+  if (!el) return;
+  const md = fmtMD(t.date);
+  if (note) note.textContent = isToday ? "오늘 다음 12시간 · m/s" : `${md}(${t.weekday}) 06~17시 · m/s`;
+  const h = ctx && ctx.hourly;
+  if (!h || !Array.isArray(h.time) || !h.time.length) { el.innerHTML = ""; return; }
+  const times = h.time;
+  const idxs = [];
+  if (isToday) {
+    const nowKstHour = kstNowHourStr();
+    let start = times.findIndex(x => x.slice(0, 13) >= nowKstHour);
+    if (start < 0) start = 0;
+    for (let k = 0; k < 12 && start + k < times.length; k++) idxs.push(start + k);
+  } else {
+    const start = times.indexOf(`${t.date}T06:00`);
+    if (start >= 0) {
+      for (let k = 0; k < 12 && start + k < times.length; k++) idxs.push(start + k);
+    } else {
+      for (let j = 0; j < times.length && idxs.length < 12; j++) if (times[j].slice(0, 10) === t.date) idxs.push(j);
+    }
+  }
+  if (!idxs.length) {
+    el.innerHTML = `<div class="card-note" style="padding:6px 2px;">${md}(${t.weekday}) 시간별 예보가 없어요.</div>`;
+    return;
+  }
+  const cols = idxs.map(i => {
+    const tm = times[i];
+    const hour = Number(tm.slice(11, 13));
+    const dayFlag = (h.isDay && h.isDay[i] != null) ? Number(h.isDay[i]) : (isNightHour(hour) ? 0 : 1);
+    return {
+      h: tm.slice(11, 13) + "시",
+      v: Number(h.ws && h.ws[i] != null ? h.ws[i] : 0),
+      t: h.temp && h.temp[i] != null ? Math.round(Number(h.temp[i])) : null,
+      sky: wmoSky(h.code ? h.code[i] : null, dayFlag)
+    };
+  });
+  el.innerHTML = cols.map(x => {
+    const mood = x.v < 4 ? "😄" : x.v < 7 ? "🙂" : x.v < 10 ? "😟" : "😣";
+    const moodLbl = x.v < 4 ? "좋음" : x.v < 7 ? "보통" : x.v < 10 ? "주의" : "나쁨";
+    return `<div class="h-col">
+        <div class="h-sky">${x.sky.icon}</div>
+        <div class="h-sky-lbl">${x.sky.label === "대체로 맑음" ? "맑음" : x.sky.label}</div>
+        <div class="h-temp">${x.t != null ? x.t + "°" : "-"}</div>
+        <div style="font-size:18px;line-height:1.2;margin:2px 0;" title="${moodLbl}">${mood}</div>
+        <div class="h-val" style="color:${windColor(x.v)};font-weight:800;">${moodLbl}</div>
+        <div class="h-val">${x.v.toFixed(0)}m</div>
+        <div class="h-time">${x.h}</div>
+      </div>`;
+  }).join("");
+}
+
+function renderWeatherView() {
+  const now = new Date();
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + selectedTideOffset);
+  const t = tideForDate(target);
+  const isToday = selectedTideOffset === 0;
+  const is7 = activePort.mode === 7 || activePort.system === "7";
+  const sys = is7 ? "서해 7물식" : "남·동·제주 8물식";
+  const md = fmtMD(t.date);
+  const ctx = lastWxCtx;
+  const wxEl = $("selDayWx");
+
+  if (!ctx) {
+    $("windTitle").textContent = "바람 · 돌풍";
+    $("windText").textContent = "-";
+    $("windBar").style.width = "0%";
+    $("gustMark").style.display = "none";
+    if ($("windBadge")) $("windBadge").textContent = "-";
+    $("waveTitle").textContent = "파고";
+    $("waveText").textContent = "-";
+    $("waveBar").style.width = "0%";
+    if ($("waveBadge")) $("waveBadge").textContent = "-";
+    $("stTemp").textContent = "-";
+    $("stSst").textContent = "-";
+    $("stPeriod").textContent = "-";
+    $("stHum").textContent = "-";
+    $("obsNote").textContent = "Open-Meteo";
+    if (wxEl) wxEl.textContent = "";
+    $("hourlyChart").innerHTML = "";
+    if ($("hourlyNote")) $("hourlyNote").textContent = "12시간 · m/s";
+    return;
+  }
+
+  let tempTxt, sstTxt, periodTxt, humTxt, wTitle, wText, wBarPct, wBadge, wGustOn, gustPct, waveTitleTxt, waveTxt, waveBarPct, waveBadge, obsTxt, heroTxt, selTxt;
+
+  if (isToday) {
+    const c = ctx.current;
+    const curSky = wmoSky(c.code, c.isDay);
+    const cTime = c.time || "";
+    const cDate = cTime ? fmtMD(cTime.slice(0, 10)) : md;
+    const tStr = cTime ? cTime.slice(11, 16) : `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    tempTxt = c.temp != null ? `${c.temp.toFixed(1)}°` : "-";
+    sstTxt = c.sst != null ? `${c.sst.toFixed(1)}°` : "-";
+    periodTxt = c.wp != null ? `${c.wp.toFixed(1)}s` : "-";
+    humTxt = c.hum != null ? `${Math.round(c.hum)}%` : "-";
+    wTitle = `바람 (${degToDir(c.wd)}) · 돌풍`;
+    wText = (c.wg > c.ws + 0.1) ? `${c.ws.toFixed(1)} m/s (돌풍 ${c.wg.toFixed(1)})` : `${c.ws.toFixed(1)} m/s`;
+    wBarPct = Math.min(100, (c.ws / 15) * 100);
+    wBadge = `${windMood(c.ws)} · ${c.ws.toFixed(1)} m/s`;
+    wGustOn = true;
+    gustPct = Math.min(99, (c.wg / 15) * 100);
+    waveTitleTxt = "파고";
+    if (c.wh != null) {
+      waveTxt = `${c.wh.toFixed(2)} m`;
+      waveBarPct = Math.min(100, (c.wh / 3) * 100);
+      waveBadge = `${waveMood(c.wh)} · ${c.wh.toFixed(1)} m`;
+    } else {
+      waveTxt = "내륙/해역 정보 없음";
+      waveBarPct = 0;
+      waveBadge = "정보 없음";
+    }
+    obsTxt = `${curSky.icon} ${curSky.label} · 현재 ${cDate} ${tStr} 기준`;
+    heroTxt = `${sys} · ${curSky.icon} ${curSky.label} · 바람 ${c.ws.toFixed(1)}m/s${c.wh != null ? " · 파고 " + c.wh.toFixed(1) + "m" : ""}`;
+    const day0 = ctx.daily ? ctx.daily.find(d => d.ds === t.date) : null;
+    const maxTxt = day0 ? fmtDayMax(day0) : "";
+    selTxt = maxTxt ? `오늘 최대: ${maxTxt}` : "";
+  } else {
+    const day = ctx.daily ? ctx.daily.find(d => d.ds === t.date) : null;
+    const sky = (day && day.code != null) ? wmoSky(day.code, 1) : { icon: "—", label: "예보 없음" };
+    tempTxt = (day && day.tmin != null && day.tmax != null) ? `${Math.round(day.tmin)}°/${Math.round(day.tmax)}°` : "-";
+    sstTxt = (day && day.sstAvg != null) ? `${day.sstAvg.toFixed(1)}°` : "-";
+    periodTxt = (day && day.periodAvg != null) ? `${day.periodAvg.toFixed(1)}s` : "-";
+    humTxt = (day && day.humAvg != null) ? `${Math.round(day.humAvg)}%` : "-";
+    if (day && day.ws != null) {
+      const wsF = Number(day.ws);
+      const wgF = day.wg != null ? Number(day.wg) : wsF;
+      wTitle = `바람 최대 (${degToDir(day.wd)}) · 돌풍`;
+      wText = (wgF > wsF + 0.1) ? `${wsF.toFixed(1)} m/s (돌풍 ${wgF.toFixed(1)})` : `${wsF.toFixed(1)} m/s`;
+      wBarPct = Math.min(100, (wsF / 15) * 100);
+      wBadge = `${windMood(wsF)} · ${wsF.toFixed(1)} m/s`;
+      wGustOn = true;
+      gustPct = Math.min(99, (wgF / 15) * 100);
+    } else {
+      wTitle = "바람 최대 · 돌풍"; wText = "-"; wBarPct = 0; wBadge = "-"; wGustOn = false; gustPct = 0;
+    }
+    waveTitleTxt = "파고 최대";
+    if (day && day.wh != null) {
+      const whF = Number(day.wh);
+      waveTxt = `${whF.toFixed(2)} m`;
+      waveBarPct = Math.min(100, (whF / 3) * 100);
+      waveBadge = `${waveMood(whF)} · ${whF.toFixed(1)} m`;
+    } else {
+      waveTxt = "예보 없음"; waveBarPct = 0; waveBadge = "정보 없음";
+    }
+    obsTxt = `${sky.icon} ${sky.label} · 예보 기준 (${md} 종일)`;
+    heroTxt = `${sys} · ${md}(${t.weekday}) 예보 · ${sky.icon} ${sky.label}${day && day.ws != null ? ` · 바람 ${Number(day.ws).toFixed(1)}m/s` : ""}${day && day.wh != null ? ` · 파고 ${Number(day.wh).toFixed(1)}m` : ""}`;
+    selTxt = "";
+  }
+
+  $("stTemp").textContent = tempTxt;
+  $("stSst").textContent = sstTxt;
+  $("stPeriod").textContent = periodTxt;
+  $("stHum").textContent = humTxt;
+  $("windTitle").textContent = wTitle;
+  $("windText").textContent = wText;
+  $("windBar").style.width = wBarPct + "%";
+  $("windBar").style.background = "linear-gradient(90deg,#f59f00,#ff922b)";
+  if ($("windBadge")) $("windBadge").textContent = wBadge;
+  $("gustMark").style.display = wGustOn ? "block" : "none";
+  $("gustMark").style.left = gustPct + "%";
+  $("waveTitle").textContent = waveTitleTxt;
+  $("waveText").textContent = waveTxt;
+  $("waveBar").style.width = waveBarPct + "%";
+  $("waveBar").style.background = "linear-gradient(90deg,#0ca678,#38d9a9)";
+  if ($("waveBadge")) $("waveBadge").textContent = waveBadge;
+  $("obsNote").textContent = obsTxt;
+  $("heroSub").textContent = heroTxt;
+  if (wxEl) wxEl.textContent = selTxt;
+  renderHourlyChart(t, isToday);
 }
 
 function renderTideRangeChart(today, port) {
@@ -1623,18 +1815,23 @@ function renderSpeciesPanel() {
   });
 }
 
-function wmoSky(code) {
+function isNightHour(h) {
+  const n = Number(h);
+  return Number.isFinite(n) && (n >= 18 || n < 6);
+}
+function wmoSky(code, isDay) {
   const c = Number(code);
   if (!Number.isFinite(c)) return { icon: "—", label: "" };
-  if (c === 0) return { icon: "☀️", label: "맑음" };
-  if (c === 1) return { icon: "🌤️", label: "대체로 맑음" };
-  if (c === 2) return { icon: "⛅", label: "구름조금" };
+  const night = isDay === 0 || isDay === false || isDay === "0";
+  if (c === 0) return { icon: night ? "🌙" : "☀️", label: "맑음" };
+  if (c === 1) return { icon: night ? "🌙" : "🌤️", label: "대체로 맑음" };
+  if (c === 2) return { icon: night ? "☁️" : "⛅", label: "구름조금" };
   if (c === 3) return { icon: "☁️", label: "흐림" };
   if (c === 45 || c === 48) return { icon: "🌫️", label: "안개" };
   if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return { icon: "🌧️", label: "비" };
   if ((c >= 71 && c <= 77) || c === 85 || c === 86) return { icon: "❄️", label: "눈" };
   if (c >= 95) return { icon: "⛈️", label: "뇌우" };
-  return { icon: "⛅", label: "구름" };
+  return { icon: night ? "☁️" : "⛅", label: "구름" };
 }
 function kstNowHourStr() {
   const d = new Date(Date.now() + 9 * 3600000);
@@ -1643,7 +1840,7 @@ function kstNowHourStr() {
 
 async function fetchLiveWeather(port, force) {
   $("wxError").classList.add("hide");
-  const cacheKey = `tw_wx_v3_${port.id}`;
+  const cacheKey = `tw_wx_v4_${port.id}`;
   const is7 = port.mode === 7 || port.system === "7";
   const sys = is7 ? "서해 7물식" : "남·동·제주 8물식";
   let wx = null, mar = null, fromCache = false;
@@ -1660,8 +1857,8 @@ async function fetchLiveWeather(port, force) {
   if (!fromCache) $("heroSub").textContent = `${sys} · 실시간 바다날씨 갱신 중…`;
   try {
     if (!fromCache) {
-      const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${port.lat}&longitude=${port.lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=14`;
-      const marUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${port.lat}&longitude=${port.lon}&current=wave_height,wave_period,sea_surface_temperature&daily=wave_height_max&timezone=Asia%2FSeoul&forecast_days=14`;
+      const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${port.lat}&longitude=${port.lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&hourly=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=14`;
+      const marUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${port.lat}&longitude=${port.lon}&current=wave_height,wave_period,sea_surface_temperature&hourly=wave_height,wave_period,sea_surface_temperature&daily=wave_height_max&timezone=Asia%2FSeoul&forecast_days=14`;
       const [wxRes, marRes] = await Promise.allSettled([fetch(wxUrl), fetch(marUrl)]);
       if (wxRes.status !== "fulfilled" || !wxRes.value.ok) throw new Error("날씨 서버 응답 없음");
       wx = await wxRes.value.json();
@@ -1671,74 +1868,47 @@ async function fetchLiveWeather(port, force) {
 
     const c = wx.current || {};
     const mc = (mar && mar.current) || {};
-    const ws = Number(c.wind_speed_10m ?? 0);
-    const wg = Number(c.wind_gusts_10m ?? ws);
-    const wd = degToDir(c.wind_direction_10m);
-    const wh = mc.wave_height != null ? Number(mc.wave_height) : null;
-    const wp = mc.wave_period != null ? Number(mc.wave_period) : null;
-    const sst = mc.sea_surface_temperature != null ? Number(mc.sea_surface_temperature) : null;
+    const curHour = c.time ? Number(String(c.time).slice(11, 13)) : Number(new Date(Date.now() + 9 * 3600000).toISOString().slice(11, 13));
+    const current = {
+      time: c.time || "",
+      temp: c.temperature_2m != null ? Number(c.temperature_2m) : null,
+      hum: c.relative_humidity_2m != null ? Number(c.relative_humidity_2m) : null,
+      code: c.weather_code != null ? Number(c.weather_code) : null,
+      ws: Number(c.wind_speed_10m ?? 0),
+      wg: Number(c.wind_gusts_10m ?? c.wind_speed_10m ?? 0),
+      wd: c.wind_direction_10m != null ? Number(c.wind_direction_10m) : null,
+      isDay: (c.is_day === 0 || c.is_day === 1) ? Number(c.is_day) : (isNightHour(curHour) ? 0 : 1),
+      wh: mc.wave_height != null ? Number(mc.wave_height) : null,
+      wp: mc.wave_period != null ? Number(mc.wave_period) : null,
+      sst: mc.sea_surface_temperature != null ? Number(mc.sea_surface_temperature) : null
+    };
 
-    $("windTitle").textContent = `바람 (${wd}) · 돌풍`;
-    $("windText").textContent = (wg > ws + 0.1) ? `${ws.toFixed(1)} m/s (돌풍 ${wg.toFixed(1)})` : `${ws.toFixed(1)} m/s`;
-    $("windBar").style.width = Math.min(100, (ws / 15) * 100) + "%";
-    $("windBar").style.background = "linear-gradient(90deg,#f59f00,#ff922b)";
-    const wMood = ws < 4 ? "😄 좋음" : ws < 7 ? "🙂 보통" : ws < 10 ? "😟 주의" : "😣 나쁨";
-    if ($("windBadge")) $("windBadge").textContent = `${wMood} · ${ws.toFixed(1)} m/s`;
-    if ($("waveBadge")) $("waveBadge").textContent = wh != null ? `${wh < 0.5 ? "😄 좋음" : wh < 1.0 ? "🙂 보통" : wh < 1.5 ? "😟 주의" : "😣 나쁨"} · ${wh.toFixed(1)} m` : "정보 없음";
-    if ($("curBadge")) {
-      const cPct = Number(tideForDate(new Date()).cur_pct ?? 50);
-      $("curBadge").textContent = `${(cPct >= 25 && cPct <= 70) ? "😄 좋음" : cPct >= 80 ? "😟 셈" : "🙂 보통"} · 조류 ${cPct}%`;
+    const hTime = (wx.hourly && wx.hourly.time) || [];
+    const hTemp = (wx.hourly && wx.hourly.temperature_2m) || [];
+    const hCode = (wx.hourly && wx.hourly.weather_code) || [];
+    const hWs = (wx.hourly && wx.hourly.wind_speed_10m) || [];
+    const hWg = (wx.hourly && wx.hourly.wind_gusts_10m) || [];
+    const hWd = (wx.hourly && wx.hourly.wind_direction_10m) || [];
+    const hRh = (wx.hourly && wx.hourly.relative_humidity_2m) || [];
+    const hIsDay = (wx.hourly && wx.hourly.is_day) || [];
+    const mh = (mar && mar.hourly) || {};
+    const mhTime = mh.time || [];
+    const mhWave = mh.wave_height || [];
+    const mhPeriod = mh.wave_period || [];
+    const mhSst = mh.sea_surface_temperature || [];
+    const mIdxByTime = {};
+    for (let i = 0; i < mhTime.length; i++) mIdxByTime[mhTime[i]] = i;
+
+    const numAt = (arr, i) => (arr[i] != null && Number.isFinite(Number(arr[i]))) ? Number(arr[i]) : null;
+    const avgList = (arr, idxs) => {
+      const vals = idxs.map(i => numAt(arr, i)).filter(v => v !== null);
+      return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    };
+    const hIdxByDate = {};
+    for (let i = 0; i < hTime.length; i++) {
+      const ds = hTime[i].slice(0, 10);
+      (hIdxByDate[ds] = hIdxByDate[ds] || []).push(i);
     }
-    $("gustMark").style.display = "block";
-    $("gustMark").style.left = Math.min(99, (wg / 15) * 100) + "%";
-
-    if (wh != null) {
-      $("waveText").textContent = `${wh.toFixed(2)} m`;
-      $("waveBar").style.width = Math.min(100, (wh / 3) * 100) + "%";
-      $("waveBar").style.background = "linear-gradient(90deg,#0ca678,#38d9a9)";
-    } else {
-      $("waveText").textContent = "내륙/해역 정보 없음";
-      $("waveBar").style.width = "0%";
-    }
-
-    $("stTemp").textContent = c.temperature_2m != null ? `${Number(c.temperature_2m).toFixed(1)}°` : "-";
-    $("stSst").textContent = sst != null ? `${sst.toFixed(1)}°` : "-";
-    $("stPeriod").textContent = wp != null ? `${wp.toFixed(1)}s` : "-";
-    $("stHum").textContent = c.relative_humidity_2m != null ? `${Math.round(c.relative_humidity_2m)}%` : "-";
-
-    const curSky = wmoSky(c.weather_code);
-    const tStr = (c.time || "").slice(11, 16) || new Date().toTimeString().slice(0, 5);
-    $("obsNote").textContent = `${curSky.icon} ${curSky.label} · ${tStr} 기준`;
-    $("heroSub").textContent = `${sys} · ${curSky.icon} ${curSky.label} · 바람 ${ws.toFixed(1)}m/s${wh != null ? " · 파고 " + wh.toFixed(1) + "m" : ""}`;
-
-    // 12h chart (KST aligned + sky icon & temp)
-    const times = (wx.hourly && wx.hourly.time) || [];
-    const hws = (wx.hourly && wx.hourly.wind_speed_10m) || [];
-    const hCodes = (wx.hourly && wx.hourly.weather_code) || [];
-    const hTemps = (wx.hourly && wx.hourly.temperature_2m) || [];
-    const nowKstHour = kstNowHourStr();
-    let startIdx = times.findIndex(x => x.slice(0, 13) >= nowKstHour);
-    if (startIdx < 0) startIdx = 0;
-    const slice = times.slice(startIdx, startIdx + 12).map((tm, i) => ({
-      h: tm.slice(11, 13) + "시",
-      v: Number(hws[startIdx + i] ?? 0),
-      t: hTemps[startIdx + i] != null ? Math.round(Number(hTemps[startIdx + i])) : null,
-      sky: wmoSky(hCodes[startIdx + i])
-    }));
-    const maxV = Math.max(6, ...slice.map(x => x.v));
-    $("hourlyChart").innerHTML = slice.map(x => {
-      const mood = x.v < 4 ? "😄" : x.v < 7 ? "🙂" : x.v < 10 ? "😟" : "😣";
-      const moodLbl = x.v < 4 ? "좋음" : x.v < 7 ? "보통" : x.v < 10 ? "주의" : "나쁨";
-      return `<div class="h-col">
-        <div class="h-sky">${x.sky.icon}</div>
-        <div class="h-sky-lbl">${x.sky.label === "대체로 맑음" ? "맑음" : x.sky.label}</div>
-        <div class="h-temp">${x.t != null ? x.t + "°" : "-"}</div>
-        <div style="font-size:18px;line-height:1.2;margin:2px 0;" title="${moodLbl}">${mood}</div>
-        <div class="h-val" style="color:${windColor(x.v)};font-weight:800;">${moodLbl}</div>
-        <div class="h-val">${x.v.toFixed(0)}m</div>
-        <div class="h-time">${x.h}</div>
-      </div>`;
-    }).join("");
 
     // 10d list
     const dTimes = (wx.daily && wx.daily.time) || [];
@@ -1747,26 +1917,47 @@ async function fetchLiveWeather(port, force) {
     const dMin = (wx.daily && wx.daily.temperature_2m_min) || [];
     const dWind = (wx.daily && wx.daily.wind_speed_10m_max) || [];
     const dGust = (wx.daily && wx.daily.wind_gusts_10m_max) || [];
+    const dDir = (wx.daily && wx.daily.wind_direction_10m_dominant) || [];
     const dWave = (mar && mar.daily && mar.daily.wave_height_max) || [];
-    lastWxCtx = {
-      ws, wg, wh, sst,
-      daily: dTimes.slice(0, 14).map((ds, i) => ({
+    const daily = dTimes.slice(0, 14).map((ds, i) => {
+      const hIdxs = hIdxByDate[ds] || [];
+      const mIdxs = hIdxs.map(j => mIdxByTime[hTime[j]]).filter(v => v != null);
+      const waveVals = mIdxs.map(j => numAt(mhWave, j)).filter(v => v !== null);
+      const whDaily = dWave[i] != null ? Number(dWave[i]) : (waveVals.length ? Math.max(...waveVals) : null);
+      return {
         ds,
-        ws: dWind[i] != null ? Number(dWind[i]) : null,
-        wg: dGust[i] != null ? Number(dGust[i]) : null,
-        wh: dWave[i] != null ? Number(dWave[i]) : null
-      }))
+        code: numAt(dCodes, i),
+        tmin: numAt(dMin, i),
+        tmax: numAt(dMax, i),
+        ws: numAt(dWind, i),
+        wg: numAt(dGust, i),
+        wd: numAt(dDir, i),
+        wh: (whDaily != null && Number.isFinite(whDaily)) ? whDaily : null,
+        sstAvg: avgList(mhSst, mIdxs),
+        periodAvg: avgList(mhPeriod, mIdxs),
+        humAvg: avgList(hRh, hIdxs)
+      };
+    });
+    lastWxCtx = {
+      ok: true,
+      ws: current.ws, wg: current.wg, wh: current.wh, sst: current.sst,
+      current,
+      hourly: { time: hTime, temp: hTemp, code: hCode, ws: hWs, wg: hWg, wd: hWd, rh: hRh, isDay: hIsDay },
+      daily
     };
     renderSpeciesPanel();
     $("dailyList").innerHTML = dTimes.slice(0, 10).map((ds, i) => {
       const dt = new Date(ds + "T00:00:00");
       const td = tideForDate(dt);
       const tLabel = is7 ? td.w7 : td.e8;
+      const dIcon = wmoSky(dCodes[i], 1).icon;
+      const dLo = dMin[i] != null ? Math.round(Number(dMin[i])) + "°" : "-";
+      const dHi = dMax[i] != null ? Math.round(Number(dMax[i])) + "°" : "-";
       return `<div class="day-row" data-doff="${i}" style="cursor:pointer;">
         <div><strong>${ds.slice(5)}</strong> <span class="card-note">${td.weekday}</span></div>
         <div><strong style="color:${curColor(td.cur_pct)}">${tLabel}</strong></div>
         <div class="day-mini-bar"><div class="day-mini-fill" style="width:${td.cur_pct}%;background:${curColor(td.cur_pct)};"></div></div>
-        <div style="text-align:right;font-size:12px;white-space:nowrap;">${wmoSky(dCodes[i]).icon} ${Math.round(dMin[i] ?? 0)}°/${Math.round(dMax[i] ?? 0)}° · ${Number(dWind[i] ?? 0).toFixed(0)}m</div>
+        <div style="text-align:right;font-size:12px;white-space:nowrap;">${dIcon} ${dLo}/${dHi} · ${Number(dWind[i] ?? 0).toFixed(0)}m</div>
       </div>`;
     }).join("");
     $("dailyList").querySelectorAll("[data-doff]").forEach(row => {
@@ -1775,7 +1966,7 @@ async function fetchLiveWeather(port, force) {
     renderTodayTide();
   } catch (err) {
     lastWxCtx = null;
-    renderSpeciesPanel();
+    renderTodayTide();
     $("wxError").classList.remove("hide");
     $("wxError").textContent = "실시간 날씨를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 아래로 당겨 새로고침해 주세요.";
     $("heroSub").textContent = `${sys} · 오프라인 (물때·달력·금지구역 이용 가능)`;
@@ -1788,6 +1979,7 @@ function selectPort(p) {
   $("searchDrop").style.display = "none";
   $("portSearch").value = "";
   $("searchClear").style.display = "none";
+  lastWxCtx = null;
   renderQuickPorts();
   renderTodayTide();
   renderSpeciesPanel();
