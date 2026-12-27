@@ -55,6 +55,19 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .chip-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;}
 .chip-scroll::-webkit-scrollbar{display:none;}
 .chip{flex:0 0 auto;white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:700;line-height:1.1;cursor:pointer;}
+.date-tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1.5px solid var(--line);padding:0 0 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;}
+.date-tabs::-webkit-scrollbar{display:none;}
+.date-tab{position:relative;flex:0 0 auto;min-width:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:transparent;border:none;border-bottom:3px solid transparent;margin-bottom:-1.5px;padding:7px 9px 6px;border-radius:10px 10px 0 0;color:var(--muted);cursor:pointer;white-space:nowrap;line-height:1.15;font-family:inherit;scroll-snap-align:center;transition:color .15s,background .15s,border-color .15s;}
+.date-tab .dt-day{font-size:13px;font-weight:700;letter-spacing:-.2px;}
+.date-tab .dt-tide{font-size:11px;font-weight:700;opacity:.85;}
+.date-tab:active{background:var(--accent-soft);}
+.date-tab[aria-selected="true"]{color:var(--accent);background:var(--accent-soft);border-bottom-color:var(--accent);}
+.date-tab[aria-selected="true"] .dt-day{font-weight:900;}
+.date-tab[aria-selected="true"] .dt-tide{color:var(--accent);opacity:1;}
+.date-tab.is-today .dt-day::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-right:3px;vertical-align:2px;}
+.date-tab.is-today:not([aria-selected="true"]){color:var(--ink);}
+.date-tab.is-today:not([aria-selected="true"]) .dt-day{color:var(--accent);font-weight:800;}
+.date-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
 .port-chip{flex:0 0 auto;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;}
 .port-chip.active{background:#fff;color:#0b4f8a;border-color:#fff;font-weight:800;}
 
@@ -262,7 +275,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
   <!-- TAB 1: NOW (SLEEK v18) -->
   <section id="tabNow">
     <div class="card" style="padding:14px;">
-      <div class="chip-scroll" id="tide10Strip" style="margin:0 0 10px;"></div>
+      <div class="date-tabs" id="tide10Strip" role="tablist" aria-label="날짜별 물때·날씨 선택" style="margin:0 0 10px;"></div>
       <div class="tide-hero" style="margin-bottom:8px;">
         <div>
           <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
@@ -623,25 +636,46 @@ function fmtDayMax(day) {
 }
 
 let selectedTideOffset = 0;
+function selectTideOffset(off, scrollTab) {
+  selectedTideOffset = Math.max(0, Math.min(9, Number(off) || 0));
+  renderTodayTide();
+  const strip = $("tide10Strip");
+  if (!strip) return;
+  const sel = strip.querySelector(`[data-toff="${selectedTideOffset}"]`);
+  if (!sel) return;
+  if (scrollTab) {
+    sel.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    try { sel.focus({ preventScroll: true }); } catch {}
+  }
+}
 function renderTodayTide() {
   const now = new Date();
   const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const strip = $("tide10Strip");
   const is7 = activePort.mode === 7 || activePort.system === "7";
   if (strip) {
-    let chips = "";
+    const prevScroll = strip.scrollLeft;
+    let tabs = "";
     for (let i = 0; i < 10; i++) {
       const dt = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
       const td = tideForDate(dt);
-      const lbl = i === 0 ? "오늘" : `${td.date.slice(5)}(${td.weekday})`;
+      const md = `${Number(td.date.slice(5, 7))}/${Number(td.date.slice(8, 10))}`;
+      const dayLbl = i === 0 ? "오늘" : i === 1 ? "내일" : `${md}(${td.weekday})`;
       const tnum = is7 ? td.w7 : td.e8;
       const act = i === selectedTideOffset;
-      chips += `<button type="button" class="chip${act ? " active" : ""}" data-toff="${i}" style="${act ? "background:#0b5ed7;color:#fff;border-color:#0b5ed7;" : "background:var(--surface2);color:var(--ink);border-color:var(--line);"}">${lbl} · ${tnum}</button>`;
+      tabs += `<button type="button" role="tab" class="date-tab${act ? " is-active" : ""}${i === 0 ? " is-today" : ""}" data-toff="${i}" aria-selected="${act ? "true" : "false"}" tabindex="${act ? "0" : "-1"}" aria-label="${md} ${td.weekday}요일 · ${tnum}${i === 0 ? " · 오늘" : ""}"><span class="dt-day">${dayLbl}</span><span class="dt-tide">${tnum}</span></button>`;
     }
-    strip.innerHTML = chips;
+    strip.innerHTML = tabs;
+    strip.scrollLeft = prevScroll;
     strip.querySelectorAll("[data-toff]").forEach(btn => {
-      btn.onclick = () => { selectedTideOffset = Number(btn.dataset.toff) || 0; renderTodayTide(); renderSpeciesPanel(); };
+      btn.onclick = () => selectTideOffset(Number(btn.dataset.toff) || 0, true);
     });
+    strip.onkeydown = (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const next = Math.max(0, Math.min(9, selectedTideOffset + (e.key === "ArrowRight" ? 1 : -1)));
+      selectTideOffset(next, true);
+    };
   }
   const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + selectedTideOffset);
   const t = tideForDate(target);
@@ -1961,7 +1995,7 @@ async function fetchLiveWeather(port, force) {
       </div>`;
     }).join("");
     $("dailyList").querySelectorAll("[data-doff]").forEach(row => {
-      row.onclick = () => { selectedTideOffset = Number(row.dataset.doff) || 0; renderTodayTide(); renderSpeciesPanel(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+      row.onclick = () => { selectTideOffset(Number(row.dataset.doff) || 0, false); window.scrollTo({ top: 0, behavior: "smooth" }); };
     });
     renderTodayTide();
   } catch (err) {
