@@ -71,11 +71,22 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .port-chip{flex:0 0 auto;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;}
 .port-chip.active{background:#fff;color:#0b4f8a;border-color:#fff;font-weight:800;}
 
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;background:var(--surface);padding:4px;border-radius:14px;border:1px solid var(--line);margin-bottom:12px;box-shadow:var(--shadow);}
-.tab-btn{border:none;background:transparent;color:var(--muted);font-size:10.5px;font-weight:700;padding:8px 1px;border-radius:10px;cursor:pointer;white-space:nowrap;}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;background:var(--surface);padding:4px;border-radius:14px;border:1px solid var(--line);margin-bottom:12px;box-shadow:var(--shadow);}
+.tab-btn{border:none;background:transparent;color:var(--muted);font-size:10px;font-weight:700;padding:8px 0;border-radius:10px;cursor:pointer;white-space:nowrap;letter-spacing:-.3px;min-width:0;line-height:1.2;}
 .sl-ok{background:#dcfce7;color:#166534;font-weight:800;}
 .sl-chk{background:#fef3c7;color:#92400e;font-weight:800;}
 .tab-btn.active{background:var(--accent);color:#fff;}
+.drift-card{padding:0;overflow:hidden;}
+.drift-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 13px 10px;}
+.drift-head-l{min-width:0;}
+.drift-title{font-size:14.5px;font-weight:800;letter-spacing:-.2px;}
+.drift-open{flex:none;font-size:11.5px;font-weight:800;color:var(--accent);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 10px;white-space:nowrap;background:var(--surface2);}
+.drift-open:active{transform:scale(.96);}
+.drift-frame-wrap{position:relative;background:#0a1c2e;min-height:620px;}
+.drift-frame{display:block;width:100%;height:min(80vh,740px);min-height:600px;border:0;background:#0a1c2e;}
+.drift-ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center;color:#d7e6f5;font-size:13px;font-weight:700;background:#0a1c2e;}
+.drift-ph a{color:#7fbaff;font-weight:800;}
+@media (max-width:360px){.tab-btn{font-size:9px;letter-spacing:-.4px;}}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:15px;margin-bottom:12px;box-shadow:var(--shadow);}
 .card-title{font-size:15px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
@@ -270,6 +281,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
     <button class="tab-btn" data-tab="slip">🛥️ 슬립</button>
     <button class="tab-btn" data-tab="cal">📅 달력</button>
     <button class="tab-btn" data-tab="ban">🚫 금지</button>
+    <button class="tab-btn" data-tab="drift">🧭 선진입</button>
   </nav>
 
   <!-- TAB 1: NOW (SLEEK v18) -->
@@ -507,6 +519,23 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
       </div>
       <div class="disclaimer">※ 지자체·해경·해수부 고시는 수시로 변경될 수 있으니 출조 전 현장 안내판 및 공식 고시를 반드시 확인하세요.</div>
     </div>
+  </section>
+
+  <!-- TAB 6: DRIFT / LINE-ENTRY (drift-guide iframe) -->
+  <section id="tabDrift" class="hide">
+    <div class="card drift-card">
+      <div class="drift-head">
+        <div class="drift-head-l">
+          <div class="drift-title">🧭 선진입 · 배가 흘러가는 방향</div>
+          <div class="card-note" id="driftNote">선택한 항구 기준 실시간 바람·조류로 계산해요.</div>
+        </div>
+        <a class="drift-open" id="driftOpenLink" href="https://terror7940.github.io/drift-guide/?embed=1" target="_blank" rel="noopener">새 창으로 열기 ↗</a>
+      </div>
+      <div class="drift-frame-wrap" id="driftFrameWrap">
+        <div class="drift-ph" id="driftPlaceholder">🧭 선진입 화면을 여는 중…</div>
+      </div>
+    </div>
+    <div class="disclaimer">※ 실시간 모드는 Open-Meteo 15분 간격 수치모델 current 자료로 계산한 참고값이에요. 국립해양조사원·기상청 부이 실측값이 아니며 항해·안전운항용이 아닙니다. 지도를 눌러 배 위치를 옮기거나 <b>내 위치</b>로 GPS를 따라갈 수 있어요.</div>
   </section>
 </div>
 
@@ -1391,6 +1420,7 @@ function renderWalkPoints() {
       $("tabSlip").classList.add("hide");
       $("tabCal").classList.add("hide");
       $("tabBan").classList.add("hide");
+      $("tabDrift").classList.add("hide");
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
   });
@@ -1478,6 +1508,7 @@ function renderSlipways() {
       $("tabSlip").classList.add("hide");
       $("tabCal").classList.add("hide");
       $("tabBan").classList.add("hide");
+      $("tabDrift").classList.add("hide");
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
   });
@@ -2007,6 +2038,61 @@ async function fetchLiveWeather(port, force) {
   }
 }
 
+// ---------------------------------------------------------------- 선진입(drift-guide) iframe
+const DRIFT_BASE_URL = "https://terror7940.github.io/drift-guide/";
+let driftFramePortKey = "";
+function driftBuildUrl(p) {
+  const q = ["embed=1"];
+  const lat = Number(p && p.lat), lon = Number(p && (p.lon != null ? p.lon : p.lng));
+  if (p && isFinite(lat) && isFinite(lon)) {
+    q.push("lat=" + lat.toFixed(4));
+    q.push("lon=" + lon.toFixed(4));
+    if (p.name) q.push("name=" + encodeURIComponent(p.name));
+  }
+  return DRIFT_BASE_URL + "?" + q.join("&");
+}
+function driftPortKey(p) {
+  return p ? `${p.lat},${p.lon},${p.name}` : "";
+}
+function ensureDriftFrame(force) {
+  const wrap = $("driftFrameWrap");
+  if (!wrap) return;
+  const ph = $("driftPlaceholder");
+  const link = $("driftOpenLink");
+  const note = $("driftNote");
+  const url = driftBuildUrl(activePort);
+  if (link) link.href = url;
+  if (note) note.textContent = `${activePort.name} 기준 실시간 바람·조류로 계산해요.`;
+  const key = driftPortKey(activePort);
+  let f = $("driftFrame");
+  if (!f) {
+    f = document.createElement("iframe");
+    f.id = "driftFrame";
+    f.className = "drift-frame";
+    f.title = "선진입 실시간 가이드";
+    f.setAttribute("allow", "geolocation");
+    f.setAttribute("loading", "lazy");
+    f.style.position = "relative";
+    f.style.zIndex = "1";
+    f.addEventListener("load", () => { if (ph) ph.style.display = "none"; });
+    f.addEventListener("error", () => {
+      if (ph) { ph.style.display = "flex"; ph.innerHTML = '화면을 바로 불러오지 못했어요.<br><a href="' + url + '" target="_blank" rel="noopener">새 창으로 열기 ↗</a>'; }
+    });
+    wrap.appendChild(f);
+    driftFramePortKey = key;
+    f.src = url;
+    setTimeout(() => {
+      if (ph && ph.style.display !== "none") {
+        ph.innerHTML = '화면이 늦게 뜨면 <a href="' + url + '" target="_blank" rel="noopener">새 창으로 열기 ↗</a>';
+      }
+    }, 9000);
+  } else if (force || driftFramePortKey !== key) {
+    driftFramePortKey = key;
+    if (ph) { ph.style.display = "flex"; ph.textContent = "🧭 선진입 화면을 다시 여는 중…"; }
+    f.src = url;
+  }
+}
+
 function selectPort(p) {
   activePort = p;
   try { localStorage.setItem("tw_active_port", JSON.stringify(p)); } catch {}
@@ -2019,6 +2105,7 @@ function selectPort(p) {
   renderSpeciesPanel();
   renderCalendar();
   fetchLiveWeather(p);
+  if ($("driftFrame") && !$("tabDrift").classList.contains("hide")) ensureDriftFrame(true);
 }
 
 let searchTimer = null;
@@ -2208,9 +2295,11 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     $("tabSlip").classList.toggle("hide", t !== "slip");
     $("tabCal").classList.toggle("hide", t !== "cal");
     $("tabBan").classList.toggle("hide", t !== "ban");
+    $("tabDrift").classList.toggle("hide", t !== "drift");
     if (t === "walk") { renderWalkFilters(); renderWalkPoints(); }
     if (t === "slip") { renderSlipFilters(); renderSlipways(); }
     if (t === "cal") { renderDiary(); renderCalendar(); if (calSelectedDate) renderCalDetail(calSelectedDate); }
+    if (t === "drift") { ensureDriftFrame(false); }
   };
 });
 
