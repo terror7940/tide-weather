@@ -689,7 +689,7 @@ function renderTodayTide() {
       const dt = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
       const td = tideForDate(dt);
       const md = `${Number(td.date.slice(5, 7))}/${Number(td.date.slice(8, 10))}`;
-      const dayLbl = i === 0 ? "오늘" : i === 1 ? "내일" : `${md}(${td.weekday})`;
+      const dayLbl = `${md}(${td.weekday})`;
       const tnum = is7 ? td.w7 : td.e8;
       const act = i === selectedTideOffset;
       tabs += `<button type="button" role="tab" class="date-tab${act ? " is-active" : ""}${i === 0 ? " is-today" : ""}" data-toff="${i}" aria-selected="${act ? "true" : "false"}" tabindex="${act ? "0" : "-1"}" aria-label="${md} ${td.weekday}요일 · ${tnum}${i === 0 ? " · 오늘" : ""}"><span class="dt-day">${dayLbl}</span><span class="dt-tide">${tnum}</span></button>`;
