@@ -132,10 +132,11 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
 .cal-nav{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer;}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
 .cal-dow{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:4px 0;}
-.cal-cell{min-height:56px;border:1px solid var(--line);border-radius:10px;padding:4px 3px;background:var(--surface2);display:flex;flex-direction:column;align-items:center;justify-content:space-between;cursor:pointer;}
+.cal-cell{position:relative;min-height:56px;border:1px solid var(--line);border-radius:10px;padding:4px 3px;background:var(--surface2);display:flex;flex-direction:column;align-items:center;justify-content:space-between;cursor:pointer;}
 .cal-cell.empty{border:none;background:transparent;cursor:default;}
 .cal-cell.today{border:2px solid var(--accent);background:var(--accent-soft);}
 .cal-d{font-size:12px;font-weight:800;}
+.cal-flag{position:absolute;top:2px;right:2px;font-size:9px;line-height:1;pointer-events:none;}
 .cal-t{font-size:11px;font-weight:700;}
 .cal-bar{width:100%;height:4px;border-radius:999px;}
 
@@ -2164,19 +2165,28 @@ document.addEventListener("click", (e) => {
 });
 
 let calSelectedDate = "";
+let calConfirmDeleteId = null;
 function renderCalDetail(ds) {
+  if (calSelectedDate !== ds) calConfirmDeleteId = null;
   calSelectedDate = ds;
   const td = tideForDate(new Date(ds + "T00:00:00"));
   const entries = (typeof loadDiaryEntries === "function" ? loadDiaryEntries() : []).filter(e => e.date === ds);
-  const tripsHtml = entries.length ? entries.map(e => `
+  const tripsHtml = entries.length ? entries.map(e => {
+    const isC = calConfirmDeleteId === e.id;
+    const btns = isC
+      ? `<button type="button" class="d-mbtn" data-ca="cancel" data-id="${escHtml(e.id)}">취소</button><button type="button" class="d-mbtn del-ok" data-ca="confirm" data-id="${escHtml(e.id)}">정말 삭제</button>`
+      : `<button type="button" class="d-mbtn" data-ca="edit" data-id="${escHtml(e.id)}">수정</button><button type="button" class="d-mbtn del" data-ca="del" data-id="${escHtml(e.id)}">삭제</button>`;
+    return `
     <div style="margin-top:8px;padding:10px;border-radius:10px;background:var(--surface);border:1px solid var(--line);font-size:12.5px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong>${escHtml(e.type === "워킹" ? "🚶" : "🚢")} ${escHtml(e.point || "출조")}</strong>
-        <span style="color:var(--accent);font-weight:800;">${[e.species, e.species2].filter(Boolean).map(escHtml).join(" · ")}${Number(e.count) > 0 ? " " + Number(e.count) + "수" : ""}</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <strong>${escHtml(e.tripType === "워킹" ? "🚶" : "🚢")} ${escHtml(e.point || "출조")}</strong>
+        <span style="color:var(--accent);font-weight:800;text-align:right;">${[e.species, e.species2].filter(Boolean).map(escHtml).join(" · ")}${Number(e.count) > 0 ? " " + Number(e.count) + "수" : ""}</span>
       </div>
       ${e.tackle ? `<div style="margin-top:4px;color:var(--muted);">채비: ${escHtml(e.tackle)}</div>` : ""}
       ${e.memo ? `<div style="margin-top:3px;">${escHtml(e.memo)}</div>` : ""}
-    </div>`).join("") : `<div class="card-note" style="margin-top:8px;">아직 이 날 출조 기록이 없어요.</div>`;
+      <div class="d-foot" style="margin-top:8px;">${btns}</div>
+    </div>`;
+  }).join("") : `<div class="card-note" style="margin-top:8px;">아직 이 날 출조 기록이 없어요.</div>`;
   $("calDetail").innerHTML = `
     <div class="tide-hero">
       <div>
@@ -2203,6 +2213,27 @@ function renderCalDetail(ds) {
     if (typeof fillDiaryForDate === "function") fillDiaryForDate(ds, true);
     $("diaryCard").scrollIntoView({ behavior: "smooth", block: "start" });
   };
+  $("calDetail").querySelectorAll("[data-ca]").forEach(b => {
+    b.onclick = () => {
+      const id = b.dataset.id, a = b.dataset.ca;
+      if (a === "edit") {
+        const target = (typeof loadDiaryEntries === "function" ? loadDiaryEntries() : []).find(i => i.id === id);
+        if (target) {
+          openDForm(target);
+          const f = $("dForm");
+          if (f) f.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      } else if (a === "del") { calConfirmDeleteId = id; renderCalDetail(ds); }
+      else if (a === "cancel") { calConfirmDeleteId = null; renderCalDetail(ds); }
+      else if (a === "confirm") {
+        localStorage.removeItem(DIARY_PREFIX + id);
+        calConfirmDeleteId = null;
+        if (dEditingId === id) closeDForm();
+        showDToast("기록을 삭제했어요.");
+        renderDiary();
+      }
+    };
+  });
 }
 function renderCalendar() {
   $("calTitle").textContent = `${calYear}년 ${calMonth + 1}월`;
@@ -2224,7 +2255,8 @@ function renderCalendar() {
     const isSel = td.date === calSelectedDate;
     const cnt = diaryByDate[td.date] || 0;
     html += `<div class="cal-cell${isToday ? " today" : ""}" data-d="${td.date}" style="${isSel ? "outline:2px solid var(--accent);outline-offset:-2px;" : ""}">
-      <div class="cal-d">${day}${cnt ? ` <span style="font-size:10px;">🎣</span>` : ""}</div>
+      ${cnt ? `<span class="cal-flag" aria-label="출조 기록 ${cnt}건">🎣</span>` : ""}
+      <div class="cal-d">${day}</div>
       <div class="cal-t" style="color:${curColor(td.cur_pct)}">${lbl}</div>
       <div class="cal-bar" style="background:${curColor(td.cur_pct)};opacity:${Math.max(0.25, td.cur_pct / 100)}"></div>
     </div>`;
@@ -2437,7 +2469,7 @@ function fillDiaryCurrent() { fillDiaryForDate(tideForDate(new Date()).date, fal
 function openDForm(entry) {
   dEditingId = entry ? entry.id : null;
   $("dForm").classList.remove("hide");
-  $("dToggleFormBtn").textContent = entry ? "수정 중…" : "작성 창 닫기";
+  $("dToggleFormBtn").textContent = entry ? "수정 취소" : "작성 창 닫기";
   $("dSaveBtn").textContent = entry ? "수정 저장" : "기록 저장";
   if (entry) {
     $("dDate").value = entry.date || ""; $("dType").value = entry.tripType || "선상"; $("dPoint").value = entry.point || ""; $("dTide").value = entry.tide || "";
@@ -2474,7 +2506,7 @@ function renderDiary() {
   el.querySelectorAll("[data-da]").forEach(btn => {
     btn.onclick = () => {
       const id = btn.dataset.id, a = btn.dataset.da;
-      if (a === "edit") { const target = loadDiaryEntries().find(i => i.id === id); if (target) openDForm(target); }
+      if (a === "edit") { const target = loadDiaryEntries().find(i => i.id === id); if (target) { openDForm(target); const f = $("dForm"); if (f) f.scrollIntoView({ behavior: "smooth", block: "start" }); } }
       else if (a === "del") { dConfirmDeleteId = id; renderDiary(); }
       else if (a === "cancel") { dConfirmDeleteId = null; renderDiary(); }
       else if (a === "confirm") { localStorage.removeItem(DIARY_PREFIX + id); dConfirmDeleteId = null; if (dEditingId === id) closeDForm(); showDToast("기록을 삭제했어요."); renderDiary(); }
