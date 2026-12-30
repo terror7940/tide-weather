@@ -2174,16 +2174,16 @@ function renderCalDetail(ds) {
   const tripsHtml = entries.length ? entries.map(e => {
     const isC = calConfirmDeleteId === e.id;
     const btns = isC
-      ? `<button type="button" class="d-mbtn" data-ca="cancel" data-id="${escHtml(e.id)}">취소</button><button type="button" class="d-mbtn del-ok" data-ca="confirm" data-id="${escHtml(e.id)}">정말 삭제</button>`
-      : `<button type="button" class="d-mbtn" data-ca="edit" data-id="${escHtml(e.id)}">수정</button><button type="button" class="d-mbtn del" data-ca="del" data-id="${escHtml(e.id)}">삭제</button>`;
+      ? `<button type="button" class="d-mbtn" data-ca="cancel" data-id="${escD(e.id)}">취소</button><button type="button" class="d-mbtn del-ok" data-ca="confirm" data-id="${escD(e.id)}">정말 삭제</button>`
+      : `<button type="button" class="d-mbtn" data-ca="edit" data-id="${escD(e.id)}">수정</button><button type="button" class="d-mbtn del" data-ca="del" data-id="${escD(e.id)}">삭제</button>`;
     return `
     <div style="margin-top:8px;padding:10px;border-radius:10px;background:var(--surface);border:1px solid var(--line);font-size:12.5px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-        <strong>${escHtml(e.tripType === "워킹" ? "🚶" : "🚢")} ${escHtml(e.point || "출조")}</strong>
-        <span style="color:var(--accent);font-weight:800;text-align:right;">${[e.species, e.species2].filter(Boolean).map(escHtml).join(" · ")}${Number(e.count) > 0 ? " " + Number(e.count) + "수" : ""}</span>
+        <strong>${escD(e.tripType === "워킹" ? "🚶" : "🚢")} ${escD(e.point || "출조")}</strong>
+        <span style="color:var(--accent);font-weight:800;text-align:right;">${[e.species, e.species2].filter(Boolean).map(escD).join(" · ")}${Number(e.count) > 0 ? " " + Number(e.count) + "수" : ""}</span>
       </div>
-      ${e.tackle ? `<div style="margin-top:4px;color:var(--muted);">채비: ${escHtml(e.tackle)}</div>` : ""}
-      ${e.memo ? `<div style="margin-top:3px;">${escHtml(e.memo)}</div>` : ""}
+      ${e.tackle ? `<div style="margin-top:4px;color:var(--muted);">채비: ${escD(e.tackle)}</div>` : ""}
+      ${e.memo ? `<div style="margin-top:3px;">${escD(e.memo)}</div>` : ""}
       <div class="d-foot" style="margin-top:8px;">${btns}</div>
     </div>`;
   }).join("") : `<div class="card-note" style="margin-top:8px;">아직 이 날 출조 기록이 없어요.</div>`;
