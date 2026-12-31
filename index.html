@@ -274,7 +274,8 @@ select option{background:#0d2438;color:#e9f2fb;}
 .d-io{background:var(--inner);border:none;border-radius:18px;padding:13px;margin-bottom:12px;display:grid;gap:8px;}
 .d-io .d-field textarea{min-height:88px;font-size:12px;line-height:1.4;}
 .cloud-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;padding:7px 7px 7px 11px;border-radius:14px;background:var(--inner);border:1px solid var(--hair);}
-.cloud-status{font-size:12px;font-weight:700;color:var(--sub);line-height:1.35;word-break:keep-all;}
+.cloud-status{flex:1 1 auto;min-width:0;font-size:12px;font-weight:700;color:var(--sub);line-height:1.35;word-break:keep-all;}
+.cloud-actions{display:flex;gap:6px;flex:0 0 auto;}
 .cloud-btn{flex:0 0 auto;min-height:34px;padding:0 12px;border:none;border-radius:11px;background:rgba(72,202,228,.16);color:var(--accent-dark);font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:inherit;}
 .cloud-btn:active{transform:scale(.97);}
 .cloud-btn:disabled{opacity:.55;}
@@ -491,7 +492,10 @@ select option{background:#0d2438;color:#e9f2fb;}
       </div>
       <div class="cloud-row" id="cloudRow">
         <span class="cloud-status" id="cloudStatus">☁ 로그인하면 기기를 바꿔도 기록이 남아요</span>
-        <button type="button" class="cloud-btn" id="cloudSignBtn">구글 로그인</button>
+        <span class="cloud-actions">
+          <button type="button" class="cloud-btn hide" id="cloudRetryBtn">다시 시도</button>
+          <button type="button" class="cloud-btn" id="cloudSignBtn">구글 로그인</button>
+        </span>
       </div>
       <div class="diary-stats">
         <div class="d-stat"><div class="d-stat-k">총 출조</div><div class="d-stat-v" id="dStatTrips">0회</div></div>
@@ -2835,6 +2839,13 @@ function cloudLoadGis() {
   });
   return cloudGisPromise;
 }
+function cloudScopeOk(resp) {
+  const s = String((resp && resp.scope) || "").trim();
+  if (!s) return true; // 응답에 scope 정보가 없으면 판단하지 않는다
+  if (s.split(/\s+/).includes(CLOUD_SCOPE)) return true;
+  try { if (google.accounts.oauth2.hasGrantedAllScopes(resp, CLOUD_SCOPE)) return true; } catch {}
+  return false;
+}
 function cloudRequestToken(silent) {
   return cloudLoadGis().then(() => new Promise((resolve, reject) => {
     try {
@@ -2842,7 +2853,10 @@ function cloudRequestToken(silent) {
         client_id: GOOGLE_CLIENT_ID,
         scope: CLOUD_SCOPE,
         callback: (resp) => {
-          if (resp && resp.access_token && !resp.error) resolve(resp);
+          if (resp && resp.access_token && !resp.error) {
+            if (!cloudScopeOk(resp)) { reject(cloudApiError("드라이브 권한 허용 필요", 403)); return; }
+            resolve(resp);
+          }
           else reject(new Error((resp && (resp.error_description || resp.error)) || "구글 로그인이 취소됐어요"));
         },
         error_callback: (err) => reject(new Error((err && (err.message || err.type)) || "구글 로그인이 취소됐어요"))
@@ -2863,6 +2877,20 @@ async function cloudEnsureToken(force) {
   return resp.access_token;
 }
 function cloudApiError(msg, status) { const e = new Error(msg); e.status = status || 0; return e; }
+// 드라이브 API 오류 응답을 짧은 원인 문구로 바꾼다 (권한 범위 부족·API 꺼짐을 구분)
+async function cloudResError(res, prefix) {
+  let detail = "";
+  try {
+    const j = await res.json();
+    const e = j && j.error;
+    if (e) detail = String(e.status || "") + " " + String((e.errors && e.errors[0] && e.errors[0].reason) || e.message || "");
+  } catch {}
+  if (res.status === 403) {
+    if (/insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficient/i.test(detail)) return cloudApiError("드라이브 권한 허용 필요", 403);
+    if (/SERVICE_DISABLED/i.test(detail)) return cloudApiError("드라이브 서비스 꺼짐", 403);
+  }
+  return cloudApiError(prefix + " " + res.status, res.status);
+}
 async function cloudFetch(url, opts, token, retried) {
   const o = Object.assign({}, opts || {});
   o.headers = Object.assign({ Authorization: "Bearer " + token }, (opts && opts.headers) || {});
@@ -2879,14 +2907,14 @@ async function cloudDriveFind(token) {
   const q = encodeURIComponent("name='" + CLOUD_FILE_NAME + "' and trashed=false");
   const url = "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=" + q + "&fields=files(id,name,modifiedTime)&pageSize=10";
   const res = await cloudFetch(url, { method: "GET" }, token);
-  if (!res.ok) throw cloudApiError("드라이브 목록 오류 " + res.status, res.status);
+  if (!res.ok) throw await cloudResError(res, "드라이브 목록 오류");
   const data = await res.json();
   return (data.files || [])[0] || null;
 }
 async function cloudDriveGet(token, id) {
   const res = await cloudFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "?alt=media", { method: "GET" }, token);
   if (res.status === 404) return null;
-  if (!res.ok) throw cloudApiError("드라이브 읽기 오류 " + res.status, res.status);
+  if (!res.ok) throw await cloudResError(res, "드라이브 읽기 오류");
   const txt = await res.text();
   if (!txt || !txt.trim()) return null;
   let obj;
@@ -2904,18 +2932,18 @@ async function cloudDrivePut(token, fileId, state) {
     const meta = JSON.stringify({ name: CLOUD_FILE_NAME, parents: ["appDataFolder"], mimeType: "application/json" });
     const body = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + meta +
       "\r\n--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(payload) +
-      "\r\n--" + boundary + "--";
+      "\r\n--" + boundary + "--\r\n";
     const res = await cloudFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
       method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body
     }, token);
-    if (!res.ok) throw cloudApiError("드라이브 저장 오류 " + res.status, res.status);
+    if (!res.ok) throw await cloudResError(res, "드라이브 저장 오류");
     const data = await res.json();
     return data.id || "";
   }
   const res = await cloudFetch("https://www.googleapis.com/upload/drive/v3/files/" + encodeURIComponent(fileId) + "?uploadType=media&fields=id", {
     method: "PATCH", headers: { "Content-Type": "application/json; charset=UTF-8" }, body: JSON.stringify(payload)
   }, token);
-  if (!res.ok) throw cloudApiError("드라이브 저장 오류 " + res.status, res.status);
+  if (!res.ok) throw await cloudResError(res, "드라이브 저장 오류");
   return fileId;
 }
 // 같은 날짜(Y-m-d) 기록은 하나로 보고, 더 최근에 수정(updated_at)된 쪽을 남긴다. 삭제 표시가 더 새로우면 지운다.
@@ -2990,7 +3018,7 @@ async function cloudSyncNow(opts) {
     } catch (e) {
       ok = false;
       const msg = String((e && e.message) || e);
-      if ((e && e.status === 401) || /로그인이 필요/.test(msg)) { cloudClearAuth(); cloudState.mode = "expired"; }
+      if ((e && e.status === 401) || /로그인이 필요/.test(msg) || msg === "드라이브 권한 허용 필요") { cloudClearAuth(); cloudState.mode = "expired"; }
       cloudState.error = msg;
     } finally {
       cloudState.syncing = false; cloudSyncPromise = null; renderCloudUi();
@@ -3014,19 +3042,22 @@ function cloudNoteDeleted(id) {
   cloudOnDiaryChanged();
 }
 function renderCloudUi() {
-  const st = $("cloudStatus"), btn = $("cloudSignBtn");
+  const st = $("cloudStatus"), btn = $("cloudSignBtn"), retry = $("cloudRetryBtn");
   if (!st || !btn) return;
   btn.disabled = false;
+  if (retry) retry.classList.add("hide");
   if (!cloudConfigured()) { st.textContent = "☁ 구글 계정 저장 준비 중"; btn.textContent = "구글 로그인"; btn.classList.add("hide"); return; }
   btn.classList.remove("hide");
   if (cloudState.mode === "connecting") { st.textContent = "☁ 구글 계정에 연결하는 중…"; btn.textContent = "연결 중…"; btn.disabled = true; return; }
+  const why = String(cloudState.error || "").slice(0, 40);
   if (cloudState.mode === "on") {
-    st.textContent = cloudState.syncing ? "☁ 구글 계정에 저장하는 중…"
-      : (cloudState.error ? "☁ 지금은 저장이 안 돼요 — 기록은 이 기기에 남아 있어요" : "☁ 구글 계정에 저장됨");
+    if (cloudState.syncing) st.textContent = "☁ 구글 계정에 저장하는 중…";
+    else if (why) { st.textContent = "☁ 지금은 저장이 안 돼요 (" + why + ") — 기록은 이 기기에 남아 있어요"; if (retry) retry.classList.remove("hide"); }
+    else st.textContent = "☁ 구글 계정에 저장됨";
     btn.textContent = "로그아웃"; return;
   }
-  if (cloudState.mode === "expired") { st.textContent = "☁ 로그인이 만료됐어요 — 다시 눌러 주세요"; btn.textContent = "다시 로그인"; return; }
-  st.textContent = "☁ 로그인하면 기기를 바꿔도 기록이 남아요"; btn.textContent = "구글 로그인";
+  if (cloudState.mode === "expired") { st.textContent = why ? ("☁ " + why + " — 다시 눌러 주세요") : "☁ 로그인이 만료됐어요 — 다시 눌러 주세요"; btn.textContent = "다시 로그인"; return; }
+  st.textContent = why ? ("☁ 구글 연결 실패 (" + why + ")") : "☁ 로그인하면 기기를 바꿔도 기록이 남아요"; btn.textContent = "구글 로그인";
 }
 async function cloudLogin() {
   if (!cloudConfigured()) return;
@@ -3036,8 +3067,10 @@ async function cloudLogin() {
     cloudSaveAuth(resp);
     await cloudSyncNow();
   } catch (e) {
+    const msg = String((e && e.message) || e);
+    if (msg === "드라이브 권한 허용 필요") cloudClearAuth();
     cloudState.mode = cloudLoadAuth() ? "expired" : "off";
-    cloudState.error = String((e && e.message) || e);
+    cloudState.error = msg;
     renderCloudUi();
   }
 }
@@ -3067,6 +3100,7 @@ function cloudInit() {
   }
 }
 $("cloudSignBtn").onclick = () => { if (cloudState.mode === "on") cloudLogout(); else cloudLogin(); };
+if ($("cloudRetryBtn")) $("cloudRetryBtn").onclick = () => { if (cloudState.syncing) return; cloudState.error = ""; cloudSyncNow(); };
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && cloudState.mode === "on" && !cloudState.syncing && Date.now() - cloudState.lastSync > 30000) cloudSyncNow({ quiet: true });
 });
