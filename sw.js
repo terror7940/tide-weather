@@ -1,10 +1,11 @@
-const CACHE_NAME = "tide-weather-pwa-v31";
+const CACHE_NAME = "tide-weather-pwa-v32";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon-192.png",
-  "./icon-512.png"
+  "./icon-512.png",
+  "./diary-notes.json"
 ];
 
 self.addEventListener("install", (event) => {
@@ -27,6 +28,19 @@ self.addEventListener("fetch", (event) => {
   if (url.includes("open-meteo.com")) {
     event.respondWith(
       fetch(event.request).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+  // Diary notes: network-first so edits on GitHub show up, cache as offline fallback
+  if (url.includes("diary-notes.json")) {
+    event.respondWith(
+      fetch(event.request).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return res;
+      }).catch(() => caches.match(event.request))
     );
     return;
   }

@@ -268,6 +268,11 @@ select option{background:#0d2438;color:#e9f2fb;}
 .d-mbtn.del{color:var(--red);background:rgba(255,107,107,.12);}
 .d-mbtn.del-ok{background:#e5484d;color:#fff;}
 .d-toast{font-size:12px;font-weight:700;color:var(--accent-dark);min-height:16px;margin-bottom:6px;}
+.d-note{margin-top:8px;padding:8px 10px;border-radius:12px;background:rgba(72,202,228,.08);border:1px solid rgba(72,202,228,.22);}
+.d-note-h{font-size:11.5px;font-weight:800;color:var(--accent-dark);margin-bottom:2px;}
+.d-note .d-meta{margin-top:3px;font-size:12px;}
+.d-io{background:var(--inner);border:none;border-radius:18px;padding:13px;margin-bottom:12px;display:grid;gap:8px;}
+.d-io .d-field textarea{min-height:88px;font-size:12px;line-height:1.4;}
 </style>
 </head>
 <body>
@@ -486,11 +491,29 @@ select option{background:#0d2438;color:#e9f2fb;}
       </div>
       <div class="d-actions">
         <button type="button" class="d-btn-p" id="dToggleFormBtn">+ 새 조과 기록하기</button>
-        <a class="d-btn-g" id="dExportBtn" download="피싱다이어리_백업.json" href="#">백업 저장</a>
+        <button type="button" class="d-btn-g" id="dExportBtn">내보내기</button>
+        <button type="button" class="d-btn-g" id="dImportBtn">불러오기</button>
       </div>
       <div class="d-toast" id="dToast"></div>
+      <div class="d-io hide" id="dExportPanel">
+        <div class="d-field"><label for="dExportText">내보낸 백업 내용 (다른 기기에 붙여넣거나 복사해서 보관하세요)</label><textarea id="dExportText" readonly></textarea></div>
+        <div class="d-actions" style="margin:0;">
+          <button type="button" class="d-btn-g" id="dCopyBtn">텍스트 복사</button>
+          <button type="button" class="d-btn-g" id="dExportCloseBtn">닫기</button>
+        </div>
+      </div>
+      <div class="d-io hide" id="dImportPanel">
+        <div class="d-field"><label for="dImportFile">백업 파일 선택 (.json)</label><input id="dImportFile" type="file" accept="application/json,.json"></div>
+        <div class="d-field"><label for="dImportText">또는 내보낸 JSON 붙여넣기</label><textarea id="dImportText" placeholder="내보내기에서 복사한 백업 JSON을 여기에 붙여넣으세요"></textarea></div>
+        <div class="d-actions" style="margin:0;">
+          <button type="button" class="d-btn-g" id="dImportCancelBtn">닫기</button>
+          <button type="button" class="d-btn-p" id="dImportApplyBtn">불러와서 복원</button>
+        </div>
+        <div class="d-toast" id="dImportResult" style="margin:0;"></div>
+      </div>
       <form class="d-form hide" id="dForm">
         <button type="button" class="d-auto" id="dAutoFillBtn">📍 현재 항구 · 선택 날짜 물때 · 바람 불러오기</button>
+        <div class="d-note hide" id="dNotesHint"></div>
         <div class="d-g2">
           <div class="d-field"><label for="dDate">출조 날짜</label><input id="dDate" type="date" required></div>
           <div class="d-field"><label for="dType">출조 구분</label><select id="dType" style="width:100%;height:42px;border:1px solid var(--rim);border-radius:12px;padding:0 11px;background:rgba(8,22,36,.45);color:var(--ink);font-size:13.5px;font-weight:600;font-family:inherit;"><option value="선상">🚢 선상</option><option value="워킹">🚶 워킹</option></select></div>
@@ -518,7 +541,7 @@ select option{background:#0d2438;color:#e9f2fb;}
       </form>
       <input class="search-input" id="dSearch" type="search" placeholder="항구·어종·채비·장비·메모 검색" autocomplete="off">
       <div id="dList"></div>
-      <div class="disclaimer">※ 기록은 민성님 <strong>본인 기기(브라우저)에만 저장</strong>돼요. 위 <strong>백업 저장</strong>으로 언제든 파일로 보관할 수 있어요.</div>
+      <div class="disclaimer">※ 기록은 민성님 <strong>본인 기기(브라우저)에만 저장</strong>돼요. 위 <strong>내보내기</strong>로 파일·텍스트로 보관하고, <strong>불러오기</strong>로 다른 기기에 그대로 복원할 수 있어요(기존 기록은 지우지 않고 날짜 기준으로 합쳐요).</div>
     </div>
   </section>
 
@@ -2222,6 +2245,7 @@ function renderCalDetail(ds) {
     </div>
     <div style="margin-top:10px;border-top:1px solid var(--hair);padding-top:10px;">
       <strong style="font-size:13px;">🎣 이 날 출조 기록 (${entries.length}건)</strong>
+      ${(typeof diaryNoteHtml === "function" ? diaryNoteHtml(ds) : "")}
       ${tripsHtml}
       <button type="button" class="d-btn-p" id="calAddDiaryBtn" style="width:100%;margin-top:10px;">+ ${ds} 출조 기록 쓰기</button>
     </div>`;
@@ -2446,6 +2470,50 @@ $("wkGeoBtn").onclick = () => {
 const DIARY_PREFIX = "tw_diary_";
 let dEditingId = null, dConfirmDeleteId = null;
 function escD(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c])); }
+// 뀨가 저장소 diary-notes.json에 날짜(YYYY-MM-DD)별로 적어 두는 채비 메모 (없거나 실패해도 앱은 그대로 동작)
+let DIARY_NOTES = {};
+function diaryNoteFor(ds) {
+  const n = DIARY_NOTES && DIARY_NOTES[ds];
+  if (!n) return null;
+  if (typeof n === "string") { const s = n.trim(); return s ? { tackle: s } : null; }
+  if (typeof n !== "object") return null;
+  const o = {};
+  ["tackle", "bait", "memo"].forEach(k => { if (n[k] != null && String(n[k]).trim() !== "") o[k] = String(n[k]).trim(); });
+  return (o.tackle || o.bait || o.memo) ? o : null;
+}
+function diaryNoteText(ds) {
+  const n = diaryNoteFor(ds); if (!n) return "";
+  return [n.tackle || "", n.bait || "", n.memo || ""].filter(Boolean).join(" ");
+}
+function diaryNoteBody(n) {
+  const rows = [];
+  if (n.tackle) rows.push(`<div class="d-meta"><b>채비</b>${escD(n.tackle)}</div>`);
+  if (n.bait) rows.push(`<div class="d-meta"><b>미끼</b>${escD(n.bait)}</div>`);
+  if (n.memo) rows.push(`<div class="d-meta"><b>메모</b>${escD(n.memo)}</div>`);
+  return `<div class="d-note-h">📌 뀨가 적어 둔 채비 메모</div>${rows.join("")}`;
+}
+function diaryNoteHtml(ds) {
+  const n = diaryNoteFor(ds); if (!n) return "";
+  return `<div class="d-note">${diaryNoteBody(n)}</div>`;
+}
+function renderDiaryNoteHint(ds) {
+  const el = $("dNotesHint"); if (!el) return;
+  const n = ds ? diaryNoteFor(ds) : null;
+  if (n) { el.innerHTML = diaryNoteBody(n); el.classList.remove("hide"); }
+  else { el.innerHTML = ""; el.classList.add("hide"); }
+}
+async function loadDiaryNotes() {
+  try {
+    const res = await fetch("./diary-notes.json", { cache: "no-store" });
+    if (!res || !res.ok) return;
+    const data = await res.json();
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      DIARY_NOTES = data;
+      renderDiary();
+      if ($("dDate")) renderDiaryNoteHint($("dDate").value || "");
+    }
+  } catch (e) {}
+}
 function loadDiaryEntries() {
   const items = [];
   for (let i = 0; i < localStorage.length; i++) {
@@ -2472,6 +2540,7 @@ function fillDiaryForDate(dateStr, keepPoint) {
   const t = tideForDate(new Date(yy, mm - 1, dd));
   const is7 = activePort.mode === 7 || activePort.system === "7";
   $("dDate").value = base;
+  if (typeof renderDiaryNoteHint === "function") renderDiaryNoteHint(base);
   if (!keepPoint) $("dPoint").value = activePort.name || "";
   $("dTide").value = `${is7 ? t.w7 : t.e8} · ${t.badge}`;
   const todayStr = tideForDate(new Date()).date;
@@ -2495,7 +2564,8 @@ function openDForm(entry) {
     $("dWeather").value = entry.weather || ""; $("dSpecies").value = entry.species || ""; $("dSpecies2").value = entry.species2 || "";
     $("dCount").value = entry.count != null ? entry.count : ""; $("dSize").value = entry.size != null ? entry.size : "";
     $("dTackle").value = entry.tackle || ""; $("dGear").value = entry.gear || ""; $("dMemo").value = entry.memo || "";
-  } else { $("dForm").reset(); $("dType").value = "선상"; fillDiaryCurrent(); }
+    if (typeof renderDiaryNoteHint === "function") renderDiaryNoteHint(entry.date || "");
+  } else { $("dForm").reset(); $("dType").value = "선상"; fillDiaryCurrent(); if (typeof renderDiaryNoteHint === "function") renderDiaryNoteHint($("dDate").value || ""); }
 }
 function closeDForm() { dEditingId = null; $("dForm").classList.add("hide"); $("dToggleFormBtn").textContent = "+ 새 조과 기록하기"; $("dSaveBtn").textContent = "기록 저장"; }
 function renderDiary() {
@@ -2507,9 +2577,8 @@ function renderDiary() {
   const top = Object.entries(spMap).sort((a, b) => b[1] - a[1])[0];
   $("dStatTrips").textContent = `${all.length}회`; $("dStatCatch").textContent = `${totalCatch}수`; $("dStatTop").textContent = top ? top[0] : "-";
   $("diaryCountNote").textContent = `${all.length}건 저장됨 · 본인 전용`;
-  $("dExportBtn").href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ app: "뀨의 낚시 가이드 - 피싱 다이어리", exported_at: new Date().toISOString(), entries: all }, null, 2));
   const q = ($("dSearch").value || "").trim().toLowerCase();
-  const filtered = q ? all.filter(x => `${x.date} ${x.tripType || ""} ${x.point} ${x.tide} ${x.weather} ${x.species} ${x.species2 || ""} ${x.tackle} ${x.gear} ${x.memo}`.toLowerCase().includes(q)) : all;
+  const filtered = q ? all.filter(x => `${x.date} ${x.tripType || ""} ${x.point} ${x.tide} ${x.weather} ${x.species} ${x.species2 || ""} ${x.tackle} ${x.gear} ${x.memo} ${typeof diaryNoteText === "function" ? diaryNoteText(x.date) : ""}`.toLowerCase().includes(q)) : all;
   const el = $("dList");
   if (!filtered.length) { el.innerHTML = `<div class="disclaimer">${all.length ? "검색 조건에 맞는 기록이 없어요." : "아직 저장된 조과 기록이 없어요. 위 <b>+ 새 조과 기록하기</b>를 눌러 첫 기록을 남겨 보세요!"}</div>`; return; }
   el.innerHTML = filtered.map(x => {
@@ -2520,7 +2589,7 @@ function renderDiary() {
     if (x.count != null && String(x.count) !== "") tags.push(`<span class="d-tag">${escD(x.count)}수</span>`);
     if (x.size != null && String(x.size) !== "") tags.push(`<span class="d-tag">최대 ${escD(x.size)}cm</span>`);
     const isC = dConfirmDeleteId === x.id;
-    return `<div class="d-card"><div class="d-top"><div><div class="d-title">${escD(x.point || "포인트 미입력")}</div><div class="d-sub">${escD(x.date || "")}${x.weather ? " · " + escD(x.weather) : ""}</div></div>${x.tide ? `<span class="d-pill">${escD(x.tide)}</span>` : ""}</div>${tags.length ? `<div class="d-tags">${tags.join("")}</div>` : ""}${x.tackle ? `<div class="d-meta"><b>채비</b>${escD(x.tackle)}</div>` : ""}${x.gear ? `<div class="d-meta"><b>장비</b>${escD(x.gear)}</div>` : ""}${x.memo ? `<div class="d-meta"><b>메모</b>${escD(x.memo)}</div>` : ""}<div class="d-foot">${isC ? `<button type="button" class="d-mbtn" data-da="cancel" data-id="${escD(x.id)}">취소</button><button type="button" class="d-mbtn del-ok" data-da="confirm" data-id="${escD(x.id)}">정말 삭제</button>` : `<button type="button" class="d-mbtn" data-da="edit" data-id="${escD(x.id)}">수정</button><button type="button" class="d-mbtn del" data-da="del" data-id="${escD(x.id)}">삭제</button>`}</div></div>`;
+    return `<div class="d-card"><div class="d-top"><div><div class="d-title">${escD(x.point || "포인트 미입력")}</div><div class="d-sub">${escD(x.date || "")}${x.weather ? " · " + escD(x.weather) : ""}</div></div>${x.tide ? `<span class="d-pill">${escD(x.tide)}</span>` : ""}</div>${tags.length ? `<div class="d-tags">${tags.join("")}</div>` : ""}${x.tackle ? `<div class="d-meta"><b>채비</b>${escD(x.tackle)}</div>` : ""}${x.gear ? `<div class="d-meta"><b>장비</b>${escD(x.gear)}</div>` : ""}${x.memo ? `<div class="d-meta"><b>메모</b>${escD(x.memo)}</div>` : ""}${typeof diaryNoteHtml === "function" ? diaryNoteHtml(x.date) : ""}<div class="d-foot">${isC ? `<button type="button" class="d-mbtn" data-da="cancel" data-id="${escD(x.id)}">취소</button><button type="button" class="d-mbtn del-ok" data-da="confirm" data-id="${escD(x.id)}">정말 삭제</button>` : `<button type="button" class="d-mbtn" data-da="edit" data-id="${escD(x.id)}">수정</button><button type="button" class="d-mbtn del" data-da="del" data-id="${escD(x.id)}">삭제</button>`}</div></div>`;
   }).join("");
   el.querySelectorAll("[data-da]").forEach(btn => {
     btn.onclick = () => {
@@ -2559,7 +2628,152 @@ $("dForm").addEventListener("submit", e => {
   showDToast(wasEdit ? "기록을 수정했어요!" : "조과 기록을 저장했어요!");
   renderDiary();
 });
+// 백업 내보내기 / 불러오기 (tw_diary_* 항목을 JSON으로 백업·복원, 기존 기록은 날짜 기준으로 병합)
+function diaryBackupText(all) {
+  return JSON.stringify({ app: "뀨의 낚시 가이드 - 피싱 다이어리", exported_at: new Date().toISOString(), entries: all }, null, 2);
+}
+function downloadDiaryBackup(text) {
+  try {
+    const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const d = new Date();
+    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const a = document.createElement("a");
+    a.href = url; a.download = `피싱다이어리_백업_${stamp}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return true;
+  } catch (e) { return false; }
+}
+async function copyDiaryText(text) {
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; } } catch (e) {}
+  try {
+    const ta = $("dExportText") || document.createElement("textarea");
+    const tmp = !$("dExportText");
+    if (tmp) { ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); }
+    ta.focus(); ta.select(); if (ta.setSelectionRange) ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    if (tmp) ta.remove();
+    return ok;
+  } catch (e) { return false; }
+}
+function parseDiaryBackup(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return { error: "JSON 형식이 아니에요. 내보내기로 받은 백업 내용을 그대로 붙여넣어 주세요." }; }
+  const isEntry = o => o && typeof o === "object" && !Array.isArray(o) && /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || "").trim());
+  let list = null;
+  if (Array.isArray(data)) list = data;
+  else if (data && Array.isArray(data.entries)) list = data.entries;
+  else if (isEntry(data)) list = [data];
+  else if (data && typeof data === "object") {
+    const hits = Object.values(data).filter(isEntry);
+    if (hits.length) list = hits;
+  }
+  if (!list) return { error: "백업 내용에서 출조 기록을 찾지 못했어요." };
+  return { entries: list };
+}
+function importDiaryEntries(list) {
+  const existing = loadDiaryEntries();
+  const byId = {}, byTrip = {};
+  const tripKey = e => `${String(e.date || "").trim()}|${String(e.point || "").trim().toLowerCase()}|${String(e.tripType || "선상").trim()}`;
+  existing.forEach(e => { byId[e.id] = e; const k = tripKey(e); if (!byTrip[k]) byTrip[k] = e; });
+  const sig = e => [e.date, e.tripType, e.point, e.tide, e.weather, e.species, e.species2, e.count, e.size, e.tackle, e.gear, e.memo].map(v => String(v == null ? "" : v).trim()).join("|");
+  let added = 0, updated = 0, skipped = 0, invalid = 0;
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) { invalid++; continue; }
+    const date = String(raw.date || "").trim();
+    const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const dt = dm ? new Date(Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]))) : null;
+    if (!dt || dt.getUTCFullYear() !== Number(dm[1]) || dt.getUTCMonth() !== Number(dm[2]) - 1 || dt.getUTCDate() !== Number(dm[3])) { invalid++; continue; }
+    let id = typeof raw.id === "string" ? raw.id.trim().replace(/^tw_diary_/, "") : "";
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) id = "";
+    const entry = {
+      id, date, tripType: String(raw.tripType || "선상").trim() || "선상", point: String(raw.point || "").trim(),
+      tide: String(raw.tide || "").trim(), weather: String(raw.weather || "").trim(),
+      species: String(raw.species || "").trim(), species2: String(raw.species2 || "").trim(),
+      count: raw.count == null || String(raw.count).trim() === "" ? "" : (parseInt(raw.count, 10) || 0),
+      size: raw.size == null || String(raw.size).trim() === "" ? "" : (parseFloat(raw.size) || 0),
+      tackle: String(raw.tackle || "").trim(), gear: String(raw.gear || "").trim(), memo: String(raw.memo || "").trim(),
+      updated_at: typeof raw.updated_at === "string" && raw.updated_at ? raw.updated_at : new Date().toISOString()
+    };
+    const cur = (entry.id && byId[entry.id]) || byTrip[tripKey(entry)] || null;
+    if (cur) {
+      if (sig(cur) === sig(entry)) { skipped++; continue; }
+      if ((cur.updated_at || "") > (entry.updated_at || "")) { skipped++; continue; }
+      entry.id = cur.id;
+      localStorage.setItem(DIARY_PREFIX + entry.id, JSON.stringify(entry));
+      byId[entry.id] = entry; byTrip[tripKey(entry)] = entry; updated++;
+    } else {
+      if (!entry.id) entry.id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      while (byId[entry.id]) entry.id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      localStorage.setItem(DIARY_PREFIX + entry.id, JSON.stringify(entry));
+      byId[entry.id] = entry; byTrip[tripKey(entry)] = entry; added++;
+    }
+  }
+  return { added, updated, skipped, invalid };
+}
+function applyDiaryImport() {
+  const resEl = $("dImportResult");
+  const text = ($("dImportText").value || "").trim();
+  if (!text) { resEl.textContent = "붙여넣은 내용이 없어요. 백업 JSON을 붙여넣거나 파일을 선택해 주세요."; return; }
+  const parsed = parseDiaryBackup(text);
+  if (parsed.error) { resEl.textContent = parsed.error; return; }
+  const r = importDiaryEntries(parsed.entries);
+  const parts = [];
+  if (r.added) parts.push(`${r.added}건 추가`);
+  if (r.updated) parts.push(`${r.updated}건 갱신`);
+  if (r.skipped) parts.push(`${r.skipped}건 그대로`);
+  if (r.invalid) parts.push(`${r.invalid}건 형식 무시`);
+  if (!r.added && !r.updated && !r.skipped && !r.invalid) { resEl.textContent = "불러올 기록이 없어요."; return; }
+  if (r.added || r.updated) {
+    renderDiary();
+    showDToast(`복원 완료! ${parts.join(" · ")}`);
+    resEl.textContent = `복원 완료: ${parts.join(" · ")}`;
+    $("dImportText").value = ""; $("dImportFile").value = "";
+  } else if (r.skipped) {
+    resEl.textContent = `바뀐 내용 없음: ${parts.join(" · ")}`;
+  } else {
+    resEl.textContent = `불러올 수 있는 기록이 없어요: ${parts.join(" · ")}`;
+  }
+}
+$("dExportBtn").onclick = async () => {
+  const all = loadDiaryEntries();
+  const text = diaryBackupText(all);
+  $("dImportPanel").classList.add("hide"); $("dImportResult").textContent = "";
+  $("dExportText").value = text;
+  $("dExportPanel").classList.remove("hide");
+  if (!all.length) { showDToast("아직 내보낼 출조 기록이 없어요. 빈 백업은 저장하지 않았어요."); return; }
+  const saved = downloadDiaryBackup(text);
+  const copied = await copyDiaryText(text);
+  showDToast(saved && copied ? `기록 ${all.length}건을 파일로 내려받고 텍스트도 복사했어요!` : saved ? `기록 ${all.length}건을 파일로 내려받았어요. 텍스트는 '텍스트 복사'를 눌러 주세요.` : copied ? `기록 ${all.length}건을 텍스트로 복사했어요!` : "자동 저장에 실패했어요. 아래 내용을 길게 눌러 직접 복사해 주세요.");
+};
+$("dCopyBtn").onclick = async () => {
+  const text = $("dExportText").value || diaryBackupText(loadDiaryEntries());
+  const ok = await copyDiaryText(text);
+  showDToast(ok ? "백업 텍스트를 복사했어요!" : "복사에 실패했어요. 텍스트를 길게 눌러 직접 복사해 주세요.");
+};
+$("dExportCloseBtn").onclick = () => $("dExportPanel").classList.add("hide");
+$("dImportBtn").onclick = () => {
+  const p = $("dImportPanel");
+  if (p.classList.contains("hide")) {
+    $("dExportPanel").classList.add("hide");
+    $("dImportResult").textContent = "";
+    p.classList.remove("hide");
+    if (p.scrollIntoView) p.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } else p.classList.add("hide");
+};
+$("dImportCancelBtn").onclick = () => { $("dImportPanel").classList.add("hide"); $("dImportResult").textContent = ""; };
+$("dImportApplyBtn").onclick = applyDiaryImport;
+$("dImportFile").addEventListener("change", () => {
+  const f = $("dImportFile").files && $("dImportFile").files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => { $("dImportText").value = String(reader.result || ""); applyDiaryImport(); };
+  reader.onerror = () => { $("dImportResult").textContent = "파일을 읽지 못했어요. 내용을 복사해 붙여넣어 주세요."; };
+  reader.readAsText(f);
+});
 renderDiary();
+loadDiaryNotes();
 renderWalkFilters();
 renderWalkPoints();
 $("slSearch").addEventListener("input", () => {
