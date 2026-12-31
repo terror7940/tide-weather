@@ -23,4 +23,5 @@
 - **Windy 실시간 지도(바람·파고·비) 바로가기**
 - **당겨서 새로고침(Pull-to-refresh)**
 - **오프라인 지원**(물때·달력·금지구역은 인터넷 없이도 열림)
+- **출조 기록 구글 계정 저장(선택)**: 출조 기록 카드의 `구글 로그인`을 누르면 내 구글 드라이브의 앱 전용 숨김 폴더(appDataFolder)에 `tide-weather-diary.json` 파일 하나로 저장돼 다른 기기에서 로그인해도 그대로 보여요. 로그인 전에는 기존처럼 브라우저(localStorage)에만 저장돼요. (운영: `index.html`의 `GOOGLE_CLIENT_ID`에 Google Cloud Console > 사용자 인증 정보의 웹 애플리케이션 OAuth 클라이언트 ID를 넣고, 승인된 JavaScript 출처에 `https://terror7940.github.io`를 등록)
 - **출조 채비 메모(`diary-notes.json`)**: 저장소 루트 `diary-notes.json`에 `{"YYYY-MM-DD": {"tackle": "채비", "bait": "미끼", "memo": "메모"}}`처럼 날짜 키로 적으면 앱 달력 날짜 상세·출조 기록 목록·수정 화면에 '뀨가 적어 둔 채비 메모'로 보여요.

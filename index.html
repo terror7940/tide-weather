@@ -273,6 +273,11 @@ select option{background:#0d2438;color:#e9f2fb;}
 .d-note .d-meta{margin-top:3px;font-size:12px;}
 .d-io{background:var(--inner);border:none;border-radius:18px;padding:13px;margin-bottom:12px;display:grid;gap:8px;}
 .d-io .d-field textarea{min-height:88px;font-size:12px;line-height:1.4;}
+.cloud-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;padding:7px 7px 7px 11px;border-radius:14px;background:var(--inner);border:1px solid var(--hair);}
+.cloud-status{font-size:12px;font-weight:700;color:var(--sub);line-height:1.35;word-break:keep-all;}
+.cloud-btn{flex:0 0 auto;min-height:34px;padding:0 12px;border:none;border-radius:11px;background:rgba(72,202,228,.16);color:var(--accent-dark);font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:inherit;}
+.cloud-btn:active{transform:scale(.97);}
+.cloud-btn:disabled{opacity:.55;}
 </style>
 </head>
 <body>
@@ -484,6 +489,10 @@ select option{background:#0d2438;color:#e9f2fb;}
         <span>📓 내 출조 기록 한눈에</span>
         <span class="card-note" id="diaryCountNote">본인 전용 저장</span>
       </div>
+      <div class="cloud-row" id="cloudRow">
+        <span class="cloud-status" id="cloudStatus">☁ 로그인하면 기기를 바꿔도 기록이 남아요</span>
+        <button type="button" class="cloud-btn" id="cloudSignBtn">구글 로그인</button>
+      </div>
       <div class="diary-stats">
         <div class="d-stat"><div class="d-stat-k">총 출조</div><div class="d-stat-v" id="dStatTrips">0회</div></div>
         <div class="d-stat"><div class="d-stat-k">총 조과</div><div class="d-stat-v" id="dStatCatch">0수</div></div>
@@ -541,7 +550,7 @@ select option{background:#0d2438;color:#e9f2fb;}
       </form>
       <input class="search-input" id="dSearch" type="search" placeholder="항구·어종·채비·장비·메모 검색" autocomplete="off">
       <div id="dList"></div>
-      <div class="disclaimer">※ 기록은 민성님 <strong>본인 기기(브라우저)에만 저장</strong>돼요. 위 <strong>내보내기</strong>로 파일·텍스트로 보관하고, <strong>불러오기</strong>로 다른 기기에 그대로 복원할 수 있어요(기존 기록은 지우지 않고 날짜 기준으로 합쳐요).</div>
+      <div class="disclaimer">※ 기록은 기본으로 민성님 <strong>본인 기기(브라우저)에 저장</strong>돼요. 위 <strong>구글 로그인</strong>을 하면 내 구글 드라이브의 앱 전용 폴더에도 저장돼 기기를 바꿔도 그대로 이어져요. <strong>내보내기·불러오기</strong>로 파일로도 보관할 수 있어요.</div>
     </div>
   </section>
 
@@ -2270,6 +2279,7 @@ function renderCalDetail(ds) {
       else if (a === "cancel") { calConfirmDeleteId = null; renderCalDetail(ds); }
       else if (a === "confirm") {
         localStorage.removeItem(DIARY_PREFIX + id);
+        cloudNoteDeleted(id);
         calConfirmDeleteId = null;
         if (dEditingId === id) closeDForm();
         showDToast("기록을 삭제했어요.");
@@ -2597,7 +2607,7 @@ function renderDiary() {
       if (a === "edit") { const target = loadDiaryEntries().find(i => i.id === id); if (target) { openDForm(target); const f = $("dForm"); if (f) f.scrollIntoView({ behavior: "smooth", block: "start" }); } }
       else if (a === "del") { dConfirmDeleteId = id; renderDiary(); }
       else if (a === "cancel") { dConfirmDeleteId = null; renderDiary(); }
-      else if (a === "confirm") { localStorage.removeItem(DIARY_PREFIX + id); dConfirmDeleteId = null; if (dEditingId === id) closeDForm(); showDToast("기록을 삭제했어요."); renderDiary(); }
+      else if (a === "confirm") { localStorage.removeItem(DIARY_PREFIX + id); cloudNoteDeleted(id); dConfirmDeleteId = null; if (dEditingId === id) closeDForm(); showDToast("기록을 삭제했어요."); renderDiary(); }
     };
   });
 }
@@ -2623,6 +2633,7 @@ $("dForm").addEventListener("submit", e => {
     memo: ($("dMemo").value || "").trim(), updated_at: new Date().toISOString()
   };
   localStorage.setItem(DIARY_PREFIX + id, JSON.stringify(entry));
+  cloudOnDiaryChanged();
   const wasEdit = Boolean(dEditingId);
   closeDForm();
   showDToast(wasEdit ? "기록을 수정했어요!" : "조과 기록을 저장했어요!");
@@ -2727,6 +2738,7 @@ function applyDiaryImport() {
   if (!r.added && !r.updated && !r.skipped && !r.invalid) { resEl.textContent = "불러올 기록이 없어요."; return; }
   if (r.added || r.updated) {
     renderDiary();
+    cloudOnDiaryChanged();
     showDToast(`복원 완료! ${parts.join(" · ")}`);
     resEl.textContent = `복원 완료: ${parts.join(" · ")}`;
     $("dImportText").value = ""; $("dImportFile").value = "";
@@ -2771,6 +2783,292 @@ $("dImportFile").addEventListener("change", () => {
   reader.onload = () => { $("dImportText").value = String(reader.result || ""); applyDiaryImport(); };
   reader.onerror = () => { $("dImportResult").textContent = "파일을 읽지 못했어요. 내용을 복사해 붙여넣어 주세요."; };
   reader.readAsText(f);
+});
+// ☁ 구글 계정 저장 — Google Identity Services(토큰 방식) + 내 드라이브의 앱 전용 숨김 폴더(appDataFolder) 안 이 앱 파일 1개만 사용
+//   · Google Cloud Console > API 및 서비스 > 사용자 인증 정보 > OAuth 클라이언트 ID(웹 애플리케이션)에서 만든 ID를 아래에 넣습니다.
+//   · 승인된 JavaScript 출처: https://terror7940.github.io  (리디렉션 URI 필요 없음)
+const GOOGLE_CLIENT_ID = ""; // 예: "123456789012-abcdefghijklmnop.apps.googleusercontent.com"
+const CLOUD_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+const CLOUD_FILE_NAME = "tide-weather-diary.json";
+const CLOUD_AUTH_KEY = "tw_cloud_auth";       // { access_token, exp } — drive.appdata 권한만 든 1시간짜리 토큰
+const CLOUD_DELETED_KEY = "tw_cloud_deleted"; // 삭제 표시(다른 기기에 삭제를 알리기 위함) { id: ISO시각 }
+const cloudState = { mode: "off", token: "", exp: 0, syncing: false, pending: false, lastSync: 0, error: "" };
+let cloudSyncPromise = null, cloudPushTimer = null, cloudGisPromise = null;
+
+function cloudConfigured() { return /^[0-9A-Za-z_-]+\.apps\.googleusercontent\.com$/.test(GOOGLE_CLIENT_ID); }
+function cloudLoadAuth() {
+  try { const o = JSON.parse(localStorage.getItem(CLOUD_AUTH_KEY) || "null"); if (o && o.access_token) return o; } catch {}
+  return null;
+}
+function cloudSaveAuth(resp) {
+  const exp = Date.now() + (parseInt(resp.expires_in, 10) || 3500) * 1000;
+  cloudState.token = resp.access_token; cloudState.exp = exp; cloudState.mode = "on";
+  try { localStorage.setItem(CLOUD_AUTH_KEY, JSON.stringify({ access_token: resp.access_token, exp })); } catch {}
+}
+function cloudClearAuth() {
+  cloudState.token = ""; cloudState.exp = 0;
+  try { localStorage.removeItem(CLOUD_AUTH_KEY); } catch {}
+}
+function cloudReadDeleted() {
+  try { const o = JSON.parse(localStorage.getItem(CLOUD_DELETED_KEY) || "null"); return (o && typeof o === "object") ? o : {}; } catch { return {}; }
+}
+function cloudWriteDeleted(d) {
+  try {
+    if (!d || !Object.keys(d).length) localStorage.removeItem(CLOUD_DELETED_KEY);
+    else localStorage.setItem(CLOUD_DELETED_KEY, JSON.stringify(d));
+  } catch {}
+}
+function cloudLoadGis() {
+  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  if (cloudGisPromise) return cloudGisPromise;
+  cloudGisPromise = new Promise((resolve, reject) => {
+    const done = () => { if (window.google && google.accounts && google.accounts.oauth2) resolve(); else { cloudGisPromise = null; reject(new Error("구글 로그인을 불러오지 못했어요")); } };
+    const fail = () => { cloudGisPromise = null; reject(new Error("구글 로그인을 불러오지 못했어요")); };
+    let s = document.getElementById("gsiClientScript");
+    if (s) { s.addEventListener("load", done); s.addEventListener("error", fail); return; }
+    s = document.createElement("script");
+    s.id = "gsiClientScript";
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true; s.defer = true;
+    s.addEventListener("load", done); s.addEventListener("error", fail);
+    document.head.appendChild(s);
+  });
+  return cloudGisPromise;
+}
+function cloudRequestToken(silent) {
+  return cloudLoadGis().then(() => new Promise((resolve, reject) => {
+    try {
+      const tc = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: CLOUD_SCOPE,
+        callback: (resp) => {
+          if (resp && resp.access_token && !resp.error) resolve(resp);
+          else reject(new Error((resp && (resp.error_description || resp.error)) || "구글 로그인이 취소됐어요"));
+        },
+        error_callback: (err) => reject(new Error((err && (err.message || err.type)) || "구글 로그인이 취소됐어요"))
+      });
+      tc.requestAccessToken(silent ? { prompt: "" } : {});
+    } catch (e) { reject(e); }
+  }));
+}
+async function cloudEnsureToken(force) {
+  if (!force && cloudState.token && cloudState.exp > Date.now() + 60000) return cloudState.token;
+  const saved = cloudLoadAuth();
+  if (!force && saved && saved.exp > Date.now() + 60000) {
+    cloudState.token = saved.access_token; cloudState.exp = saved.exp; cloudState.mode = "on";
+    return cloudState.token;
+  }
+  const resp = await cloudRequestToken(true);
+  cloudSaveAuth(resp);
+  return resp.access_token;
+}
+function cloudApiError(msg, status) { const e = new Error(msg); e.status = status || 0; return e; }
+async function cloudFetch(url, opts, token, retried) {
+  const o = Object.assign({}, opts || {});
+  o.headers = Object.assign({ Authorization: "Bearer " + token }, (opts && opts.headers) || {});
+  const res = await fetch(url, o);
+  if (res.status === 401) {
+    if (retried) throw cloudApiError("로그인이 필요해요", 401);
+    const t2 = await cloudEnsureToken(true);
+    return cloudFetch(url, opts, t2, true);
+  }
+  return res;
+}
+// 이 앱 파일 하나만 찾는다 (appDataFolder 안, 이름이 정확히 CLOUD_FILE_NAME 인 파일)
+async function cloudDriveFind(token) {
+  const q = encodeURIComponent("name='" + CLOUD_FILE_NAME + "' and trashed=false");
+  const url = "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=" + q + "&fields=files(id,name,modifiedTime)&pageSize=10";
+  const res = await cloudFetch(url, { method: "GET" }, token);
+  if (!res.ok) throw cloudApiError("드라이브 목록 오류 " + res.status, res.status);
+  const data = await res.json();
+  return (data.files || [])[0] || null;
+}
+async function cloudDriveGet(token, id) {
+  const res = await cloudFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "?alt=media", { method: "GET" }, token);
+  if (res.status === 404) return null;
+  if (!res.ok) throw cloudApiError("드라이브 읽기 오류 " + res.status, res.status);
+  const txt = await res.text();
+  if (!txt || !txt.trim()) return null;
+  let obj;
+  try { obj = JSON.parse(txt); } catch { throw cloudApiError("드라이브 파일을 읽을 수 없어요", 0); }
+  if (!obj || typeof obj !== "object" || !Array.isArray(obj.entries)) throw cloudApiError("드라이브 파일을 읽을 수 없어요", 0);
+  return obj;
+}
+function cloudMakeFile(state) {
+  return { app: "tide-weather-diary", version: 1, updated_at: new Date().toISOString(), entries: state.entries || [], deleted: state.deleted || {} };
+}
+async function cloudDrivePut(token, fileId, state) {
+  const payload = cloudMakeFile(state);
+  if (!fileId) {
+    const boundary = "twdiary" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const meta = JSON.stringify({ name: CLOUD_FILE_NAME, parents: ["appDataFolder"], mimeType: "application/json" });
+    const body = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + meta +
+      "\r\n--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(payload) +
+      "\r\n--" + boundary + "--";
+    const res = await cloudFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
+      method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body
+    }, token);
+    if (!res.ok) throw cloudApiError("드라이브 저장 오류 " + res.status, res.status);
+    const data = await res.json();
+    return data.id || "";
+  }
+  const res = await cloudFetch("https://www.googleapis.com/upload/drive/v3/files/" + encodeURIComponent(fileId) + "?uploadType=media&fields=id", {
+    method: "PATCH", headers: { "Content-Type": "application/json; charset=UTF-8" }, body: JSON.stringify(payload)
+  }, token);
+  if (!res.ok) throw cloudApiError("드라이브 저장 오류 " + res.status, res.status);
+  return fileId;
+}
+// 같은 날짜(Y-m-d) 기록은 하나로 보고, 더 최근에 수정(updated_at)된 쪽을 남긴다. 삭제 표시가 더 새로우면 지운다.
+function cloudMergeLocal(localEntries, localDeleted, remote) {
+  const rEntries = remote && Array.isArray(remote.entries) ? remote.entries : [];
+  const rDeleted = remote && remote.deleted && typeof remote.deleted === "object" ? remote.deleted : {};
+  const deleted = {};
+  [localDeleted || {}, rDeleted].forEach(src => Object.keys(src).forEach(id => {
+    const ts = String(src[id] || "");
+    if (!deleted[id] || ts > deleted[id]) deleted[id] = ts;
+  }));
+  const byDate = new Map();
+  const add = (e) => {
+    if (!e || typeof e !== "object") return;
+    const id = String(e.id || ""); if (!id) return;
+    const date = String(e.date || "");
+    const key = date || ("#id#" + id);
+    const cur = byDate.get(key);
+    if (!cur) { byDate.set(key, e); return; }
+    const a = String(cur.updated_at || ""), b = String(e.updated_at || "");
+    if (String(cur.id) === id) { if (b > a) byDate.set(key, e); return; }
+    if (b > a || (b === a && id > String(cur.id))) byDate.set(key, e);
+  };
+  rEntries.forEach(add);
+  (localEntries || []).forEach(add);
+  const entries = [];
+  byDate.forEach(e => {
+    const t = deleted[String(e.id)];
+    if (!(t && t >= String(e.updated_at || ""))) entries.push(e);
+  });
+  entries.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+  return { entries, deleted };
+}
+function cloudStable(e) {
+  if (!e || typeof e !== "object") return "";
+  return Object.keys(e).sort().map(k => k + ":" + JSON.stringify(e[k])).join(",");
+}
+function cloudDigest(state) {
+  const es = ((state && state.entries) || []).map(cloudStable).sort();
+  const ds = Object.keys((state && state.deleted) || {}).sort().map(k => k + "=" + state.deleted[k]);
+  return es.join("\n") + "##" + ds.join(";");
+}
+function cloudApplyLocal(state) {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(DIARY_PREFIX)) localStorage.removeItem(k);
+  }
+  (state.entries || []).forEach(e => { if (e && e.id) { try { localStorage.setItem(DIARY_PREFIX + e.id, JSON.stringify(e)); } catch {} } });
+  cloudWriteDeleted(state.deleted || {});
+}
+async function cloudSyncNow(opts) {
+  if (!cloudConfigured()) return false;
+  if (!cloudState.token && !cloudLoadAuth()) return false;
+  if (cloudSyncPromise) { cloudState.pending = true; return cloudSyncPromise; }
+  cloudState.syncing = true; cloudState.error = ""; renderCloudUi();
+  cloudSyncPromise = (async () => {
+    let ok = true;
+    try {
+      const token = await cloudEnsureToken(false);
+      cloudState.mode = "on";
+      const file = await cloudDriveFind(token);
+      const remote = file ? await cloudDriveGet(token, file.id) : null;
+      const local = { entries: loadDiaryEntries(), deleted: cloudReadDeleted() };
+      const merged = cloudMergeLocal(local.entries, local.deleted, remote || { entries: [], deleted: {} });
+      const localChanged = cloudDigest(local) !== cloudDigest(merged);
+      if (localChanged) cloudApplyLocal(merged);
+      const remoteNow = remote ? { entries: remote.entries || [], deleted: remote.deleted || {} } : { entries: [], deleted: {} };
+      const remoteChanged = !remote || cloudDigest(remoteNow) !== cloudDigest(merged);
+      if (remoteChanged) await cloudDrivePut(token, file ? file.id : "", merged);
+      cloudState.lastSync = Date.now();
+      if (localChanged && !(opts && opts.quiet) && typeof renderDiary === "function") { try { renderDiary(); } catch {} }
+    } catch (e) {
+      ok = false;
+      const msg = String((e && e.message) || e);
+      if ((e && e.status === 401) || /로그인이 필요/.test(msg)) { cloudClearAuth(); cloudState.mode = "expired"; }
+      cloudState.error = msg;
+    } finally {
+      cloudState.syncing = false; cloudSyncPromise = null; renderCloudUi();
+      if (cloudState.pending) { cloudState.pending = false; cloudPushTimer = setTimeout(() => { cloudPushTimer = null; cloudSyncNow(); }, 60); }
+    }
+    return ok;
+  })();
+  return cloudSyncPromise;
+}
+function cloudOnDiaryChanged() {
+  if (!cloudConfigured()) return;
+  if (!cloudState.token && !cloudLoadAuth()) return; // 로그인 전에는 지금처럼 이 기기에만 저장
+  if (cloudPushTimer) clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(() => { cloudPushTimer = null; cloudSyncNow(); }, 350);
+}
+function cloudNoteDeleted(id) {
+  if (!id) return;
+  const d = cloudReadDeleted();
+  d[id] = new Date().toISOString();
+  cloudWriteDeleted(d);
+  cloudOnDiaryChanged();
+}
+function renderCloudUi() {
+  const st = $("cloudStatus"), btn = $("cloudSignBtn");
+  if (!st || !btn) return;
+  btn.disabled = false;
+  if (!cloudConfigured()) { st.textContent = "☁ 구글 계정 저장 준비 중"; btn.textContent = "구글 로그인"; btn.classList.add("hide"); return; }
+  btn.classList.remove("hide");
+  if (cloudState.mode === "connecting") { st.textContent = "☁ 구글 계정에 연결하는 중…"; btn.textContent = "연결 중…"; btn.disabled = true; return; }
+  if (cloudState.mode === "on") {
+    st.textContent = cloudState.syncing ? "☁ 구글 계정에 저장하는 중…"
+      : (cloudState.error ? "☁ 지금은 저장이 안 돼요 — 기록은 이 기기에 남아 있어요" : "☁ 구글 계정에 저장됨");
+    btn.textContent = "로그아웃"; return;
+  }
+  if (cloudState.mode === "expired") { st.textContent = "☁ 로그인이 만료됐어요 — 다시 눌러 주세요"; btn.textContent = "다시 로그인"; return; }
+  st.textContent = "☁ 로그인하면 기기를 바꿔도 기록이 남아요"; btn.textContent = "구글 로그인";
+}
+async function cloudLogin() {
+  if (!cloudConfigured()) return;
+  cloudState.error = ""; cloudState.mode = "connecting"; renderCloudUi();
+  try {
+    const resp = await cloudRequestToken(false);
+    cloudSaveAuth(resp);
+    await cloudSyncNow();
+  } catch (e) {
+    cloudState.mode = cloudLoadAuth() ? "expired" : "off";
+    cloudState.error = String((e && e.message) || e);
+    renderCloudUi();
+  }
+}
+function cloudLogout() {
+  cloudClearAuth();
+  if (cloudPushTimer) { clearTimeout(cloudPushTimer); cloudPushTimer = null; }
+  cloudState.mode = "off"; cloudState.error = ""; cloudState.lastSync = 0;
+  renderCloudUi();
+  showDToast("구글 로그아웃했어요. 기록은 이 기기에 그대로 남아 있어요.");
+}
+async function cloudSilentResume() {
+  try {
+    const resp = await cloudRequestToken(true);
+    cloudSaveAuth(resp);
+    await cloudSyncNow();
+  } catch (e) { cloudState.mode = "expired"; renderCloudUi(); }
+}
+function cloudInit() {
+  renderCloudUi();
+  if (!cloudConfigured()) return;
+  const saved = cloudLoadAuth();
+  if (saved && saved.exp > Date.now() + 60000) {
+    cloudState.token = saved.access_token; cloudState.exp = saved.exp; cloudState.mode = "on";
+    renderCloudUi(); cloudSyncNow();
+  } else if (saved) {
+    cloudState.mode = "expired"; renderCloudUi(); cloudSilentResume();
+  }
+}
+$("cloudSignBtn").onclick = () => { if (cloudState.mode === "on") cloudLogout(); else cloudLogin(); };
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && cloudState.mode === "on" && !cloudState.syncing && Date.now() - cloudState.lastSync > 30000) cloudSyncNow({ quiet: true });
 });
 renderDiary();
 loadDiaryNotes();
@@ -2818,6 +3116,7 @@ renderCalendar();
 renderSidos();
 renderBanZones();
 fetchLiveWeather(activePort);
+cloudInit();
 </script>
 </body>
 </html>
