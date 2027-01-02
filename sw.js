@@ -1,4 +1,4 @@
-const CACHE_NAME = "tide-weather-pwa-v35";
+const CACHE_NAME = "tide-weather-pwa-v36";
 const CORE_ASSETS = [
   "./",
   "./index.html",

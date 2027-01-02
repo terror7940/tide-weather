@@ -491,10 +491,11 @@ select option{background:#0d2438;color:#e9f2fb;}
         <span class="card-note" id="diaryCountNote">본인 전용 저장</span>
       </div>
       <div class="cloud-row" id="cloudRow">
-        <span class="cloud-status" id="cloudStatus">☁ 로그인하면 기기를 바꿔도 기록이 남아요</span>
+        <span class="cloud-status" id="cloudStatus">💾 이 기기에 저장됨</span>
         <span class="cloud-actions">
           <button type="button" class="cloud-btn hide" id="cloudRetryBtn">다시 시도</button>
-          <button type="button" class="cloud-btn" id="cloudSignBtn">구글 로그인</button>
+          <button type="button" class="cloud-btn hide" id="cloudLogoutBtn">로그아웃</button>
+          <button type="button" class="cloud-btn" id="cloudSignBtn">구글 백업</button>
         </span>
       </div>
       <div class="diary-stats">
@@ -554,7 +555,7 @@ select option{background:#0d2438;color:#e9f2fb;}
       </form>
       <input class="search-input" id="dSearch" type="search" placeholder="항구·어종·채비·장비·메모 검색" autocomplete="off">
       <div id="dList"></div>
-      <div class="disclaimer">※ 기록은 기본으로 민성님 <strong>본인 기기(브라우저)에 저장</strong>돼요. 위 <strong>구글 로그인</strong>을 하면 내 구글 드라이브의 앱 전용 폴더에도 저장돼 기기를 바꿔도 그대로 이어져요. <strong>내보내기·불러오기</strong>로 파일로도 보관할 수 있어요.</div>
+      <div class="disclaimer">※ 기록은 기본으로 민성님 <strong>본인 기기(브라우저)에 저장</strong>돼요. 위 <strong>구글 백업</strong>을 누르면 내 구글 드라이브의 앱 전용 폴더에도 저장돼 기기를 바꿔도 그대로 이어져요. <strong>내보내기·불러오기</strong>로 파일로도 보관할 수 있어요.</div>
     </div>
   </section>
 
@@ -2796,8 +2797,8 @@ const CLOUD_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const CLOUD_FILE_NAME = "tide-weather-diary.json";
 const CLOUD_AUTH_KEY = "tw_cloud_auth";       // { access_token, exp } — drive.appdata 권한만 든 1시간짜리 토큰
 const CLOUD_DELETED_KEY = "tw_cloud_deleted"; // 삭제 표시(다른 기기에 삭제를 알리기 위함) { id: ISO시각 }
-const cloudState = { mode: "off", token: "", exp: 0, syncing: false, pending: false, lastSync: 0, error: "" };
-let cloudSyncPromise = null, cloudPushTimer = null, cloudGisPromise = null;
+const cloudState = { mode: "off", token: "", exp: 0, syncing: false, pending: false, lastSync: 0, error: "", errorLoud: false };
+let cloudSyncPromise = null, cloudPushTimer = null, cloudGisPromise = null, cloudExpiryTimer = null;
 
 function cloudConfigured() { return /^[0-9A-Za-z_-]+\.apps\.googleusercontent\.com$/.test(GOOGLE_CLIENT_ID); }
 function cloudLoadAuth() {
@@ -2808,6 +2809,7 @@ function cloudSaveAuth(resp) {
   const exp = Date.now() + (parseInt(resp.expires_in, 10) || 3500) * 1000;
   cloudState.token = resp.access_token; cloudState.exp = exp; cloudState.mode = "on";
   try { localStorage.setItem(CLOUD_AUTH_KEY, JSON.stringify({ access_token: resp.access_token, exp })); } catch {}
+  cloudScheduleExpiry();
 }
 function cloudClearAuth() {
   cloudState.token = ""; cloudState.exp = 0;
@@ -2865,16 +2867,18 @@ function cloudRequestToken(silent) {
     } catch (e) { reject(e); }
   }));
 }
-async function cloudEnsureToken(force) {
-  if (!force && cloudState.token && cloudState.exp > Date.now() + 60000) return cloudState.token;
+// 토큰은 '구글 백업' 버튼으로 받은 것만 조용히 재사용한다. 만료됐으면 팝업 없이 비우고 중단.
+async function cloudEnsureToken() {
+  if (cloudState.token && cloudState.exp > Date.now() + 60000) return cloudState.token;
   const saved = cloudLoadAuth();
-  if (!force && saved && saved.exp > Date.now() + 60000) {
+  if (saved && saved.exp > Date.now() + 60000) {
     cloudState.token = saved.access_token; cloudState.exp = saved.exp; cloudState.mode = "on";
+    cloudScheduleExpiry();
     return cloudState.token;
   }
-  const resp = await cloudRequestToken(true);
-  cloudSaveAuth(resp);
-  return resp.access_token;
+  cloudClearAuth();
+  cloudState.mode = "off";
+  throw cloudApiError("로그인이 필요해요", 401);
 }
 function cloudApiError(msg, status) { const e = new Error(msg); e.status = status || 0; return e; }
 // 드라이브 API 오류 응답을 짧은 원인 문구로 바꾼다 (권한 범위 부족·API 꺼짐을 구분)
@@ -2994,15 +2998,41 @@ function cloudApplyLocal(state) {
   (state.entries || []).forEach(e => { if (e && e.id) { try { localStorage.setItem(DIARY_PREFIX + e.id, JSON.stringify(e)); } catch {} } });
   cloudWriteDeleted(state.deleted || {});
 }
+function cloudHasFreshAuth() {
+  if (cloudState.token && cloudState.exp > Date.now() + 60000) return true;
+  const saved = cloudLoadAuth();
+  return !!(saved && saved.exp > Date.now() + 60000);
+}
+function cloudScheduleExpiry() {
+  if (cloudExpiryTimer) { clearTimeout(cloudExpiryTimer); cloudExpiryTimer = null; }
+  if (!cloudState.token || !cloudState.exp) return;
+  const ms = cloudState.exp - Date.now() - 60000;
+  if (ms <= 0) return;
+  cloudExpiryTimer = setTimeout(() => {
+    cloudExpiryTimer = null;
+    cloudExpireIfStale();
+  }, ms + 50);
+}
+// 만료된 토큰은 조용히 비우고 '이 기기에 저장됨' 상태로 돌린다 (팝업·재촉 없음)
+function cloudExpireIfStale() {
+  if (cloudState.mode === "connecting") return false;
+  if (cloudHasFreshAuth()) return false;
+  if (cloudState.mode === "on" || cloudState.token || cloudLoadAuth()) {
+    cloudClearAuth();
+    cloudState.mode = "off"; cloudState.error = ""; cloudState.errorLoud = false;
+    renderCloudUi();
+  }
+  return true;
+}
 async function cloudSyncNow(opts) {
   if (!cloudConfigured()) return false;
-  if (!cloudState.token && !cloudLoadAuth()) return false;
+  if (!cloudHasFreshAuth()) { cloudExpireIfStale(); return false; }
   if (cloudSyncPromise) { cloudState.pending = true; return cloudSyncPromise; }
-  cloudState.syncing = true; cloudState.error = ""; renderCloudUi();
+  cloudState.syncing = true; cloudState.error = ""; cloudState.errorLoud = !!(opts && opts.loud); renderCloudUi();
   cloudSyncPromise = (async () => {
     let ok = true;
     try {
-      const token = await cloudEnsureToken(false);
+      const token = await cloudEnsureToken();
       cloudState.mode = "on";
       const file = await cloudDriveFind(token);
       const remote = file ? await cloudDriveGet(token, file.id) : null;
@@ -3018,11 +3048,12 @@ async function cloudSyncNow(opts) {
     } catch (e) {
       ok = false;
       const msg = String((e && e.message) || e);
-      if ((e && e.status === 401) || /로그인이 필요/.test(msg) || msg === "드라이브 권한 허용 필요") { cloudClearAuth(); cloudState.mode = "expired"; }
+      if ((e && e.status === 401) || /로그인이 필요/.test(msg) || msg === "드라이브 권한 허용 필요") { cloudClearAuth(); cloudState.mode = "off"; }
       cloudState.error = msg;
+      cloudState.errorLoud = !!(opts && opts.loud);
     } finally {
       cloudState.syncing = false; cloudSyncPromise = null; renderCloudUi();
-      if (cloudState.pending) { cloudState.pending = false; cloudPushTimer = setTimeout(() => { cloudPushTimer = null; cloudSyncNow(); }, 60); }
+      if (cloudState.pending) { cloudState.pending = false; cloudPushTimer = setTimeout(() => { cloudPushTimer = null; cloudSyncNow(opts); }, 60); }
     }
     return ok;
   })();
@@ -3030,7 +3061,7 @@ async function cloudSyncNow(opts) {
 }
 function cloudOnDiaryChanged() {
   if (!cloudConfigured()) return;
-  if (!cloudState.token && !cloudLoadAuth()) return; // 로그인 전에는 지금처럼 이 기기에만 저장
+  if (cloudExpireIfStale()) return; // 로그인 전·만료 후에는 팝업 없이 이 기기에만 저장
   if (cloudPushTimer) clearTimeout(cloudPushTimer);
   cloudPushTimer = setTimeout(() => { cloudPushTimer = null; cloudSyncNow(); }, 350);
 }
@@ -3042,51 +3073,56 @@ function cloudNoteDeleted(id) {
   cloudOnDiaryChanged();
 }
 function renderCloudUi() {
-  const st = $("cloudStatus"), btn = $("cloudSignBtn"), retry = $("cloudRetryBtn");
+  const st = $("cloudStatus"), btn = $("cloudSignBtn"), retry = $("cloudRetryBtn"), out = $("cloudLogoutBtn");
   if (!st || !btn) return;
   btn.disabled = false;
-  if (retry) retry.classList.add("hide");
-  if (!cloudConfigured()) { st.textContent = "☁ 구글 계정 저장 준비 중"; btn.textContent = "구글 로그인"; btn.classList.add("hide"); return; }
   btn.classList.remove("hide");
-  if (cloudState.mode === "connecting") { st.textContent = "☁ 구글 계정에 연결하는 중…"; btn.textContent = "연결 중…"; btn.disabled = true; return; }
+  if (retry) retry.classList.add("hide");
+  if (out) out.classList.add("hide");
+  if (!cloudConfigured()) { st.textContent = "💾 이 기기에 저장됨"; btn.classList.add("hide"); return; }
+  if (cloudState.mode === "connecting") { st.textContent = "☁ 구글에 백업하는 중…"; btn.textContent = "연결 중…"; btn.disabled = true; return; }
   const why = String(cloudState.error || "").slice(0, 40);
-  if (cloudState.mode === "on") {
-    if (cloudState.syncing) st.textContent = "☁ 구글 계정에 저장하는 중…";
-    else if (why) { st.textContent = "☁ 지금은 저장이 안 돼요 (" + why + ") — 기록은 이 기기에 남아 있어요"; if (retry) retry.classList.remove("hide"); }
-    else st.textContent = "☁ 구글 계정에 저장됨";
-    btn.textContent = "로그아웃"; return;
+  const fresh = cloudHasFreshAuth();
+  if (cloudState.mode === "on" && fresh && !cloudState.error) {
+    st.textContent = (cloudState.syncing || !cloudState.lastSync) ? "☁ 구글에 백업하는 중…" : "☁ 구글 백업됨";
+    btn.textContent = "구글 백업";
+    if (out) out.classList.remove("hide");
+    return;
   }
-  if (cloudState.mode === "expired") { st.textContent = why ? ("☁ " + why + " — 다시 눌러 주세요") : "☁ 로그인이 만료됐어요 — 다시 눌러 주세요"; btn.textContent = "다시 로그인"; return; }
-  st.textContent = why ? ("☁ 구글 연결 실패 (" + why + ")") : "☁ 로그인하면 기기를 바꿔도 기록이 남아요"; btn.textContent = "구글 로그인";
+  if (cloudState.error && cloudState.errorLoud && !cloudState.syncing) {
+    st.textContent = "⚠ 백업 실패 (" + why + ") — 기록은 이 기기에 있어요";
+    btn.classList.add("hide");
+    if (retry) retry.classList.remove("hide");
+    return;
+  }
+  // 평소 기본 상태: 조용하게 이 기기에 저장됨
+  st.textContent = "💾 이 기기에 저장됨";
+  btn.textContent = "구글 백업";
 }
 async function cloudLogin() {
   if (!cloudConfigured()) return;
-  cloudState.error = ""; cloudState.mode = "connecting"; renderCloudUi();
+  cloudState.error = ""; cloudState.errorLoud = true; cloudState.mode = "connecting"; renderCloudUi();
   try {
     const resp = await cloudRequestToken(false);
     cloudSaveAuth(resp);
-    await cloudSyncNow();
+    await cloudSyncNow({ loud: true });
   } catch (e) {
     const msg = String((e && e.message) || e);
     if (msg === "드라이브 권한 허용 필요") cloudClearAuth();
-    cloudState.mode = cloudLoadAuth() ? "expired" : "off";
-    cloudState.error = msg;
+    cloudState.mode = cloudHasFreshAuth() ? "on" : "off";
+    const cancelled = /popup_closed|access_denied|취소/i.test(msg);
+    cloudState.error = cancelled ? "" : msg;
+    cloudState.errorLoud = !cancelled;
     renderCloudUi();
   }
 }
 function cloudLogout() {
   cloudClearAuth();
   if (cloudPushTimer) { clearTimeout(cloudPushTimer); cloudPushTimer = null; }
-  cloudState.mode = "off"; cloudState.error = ""; cloudState.lastSync = 0;
+  if (cloudExpiryTimer) { clearTimeout(cloudExpiryTimer); cloudExpiryTimer = null; }
+  cloudState.mode = "off"; cloudState.error = ""; cloudState.errorLoud = false; cloudState.lastSync = 0;
   renderCloudUi();
   showDToast("구글 로그아웃했어요. 기록은 이 기기에 그대로 남아 있어요.");
-}
-async function cloudSilentResume() {
-  try {
-    const resp = await cloudRequestToken(true);
-    cloudSaveAuth(resp);
-    await cloudSyncNow();
-  } catch (e) { cloudState.mode = "expired"; renderCloudUi(); }
 }
 function cloudInit() {
   renderCloudUi();
@@ -3094,15 +3130,30 @@ function cloudInit() {
   const saved = cloudLoadAuth();
   if (saved && saved.exp > Date.now() + 60000) {
     cloudState.token = saved.access_token; cloudState.exp = saved.exp; cloudState.mode = "on";
+    cloudScheduleExpiry();
     renderCloudUi(); cloudSyncNow();
   } else if (saved) {
-    cloudState.mode = "expired"; renderCloudUi(); cloudSilentResume();
+    // 만료된 토큰은 조용히 비우고 '이 기기에 저장됨'으로 둔다 (자동 재로그인 없음)
+    cloudClearAuth();
+    cloudState.mode = "off"; cloudState.error = ""; cloudState.errorLoud = false;
+    renderCloudUi();
   }
 }
-$("cloudSignBtn").onclick = () => { if (cloudState.mode === "on") cloudLogout(); else cloudLogin(); };
-if ($("cloudRetryBtn")) $("cloudRetryBtn").onclick = () => { if (cloudState.syncing) return; cloudState.error = ""; cloudSyncNow(); };
+$("cloudSignBtn").onclick = () => {
+  if (cloudState.syncing || cloudState.mode === "connecting") return;
+  if (cloudState.mode === "on" && cloudHasFreshAuth()) { cloudState.error = ""; cloudState.errorLoud = false; cloudSyncNow({ loud: true }); return; }
+  cloudLogin();
+};
+if ($("cloudLogoutBtn")) $("cloudLogoutBtn").onclick = () => { if (!cloudState.syncing && cloudState.mode !== "connecting") cloudLogout(); };
+if ($("cloudRetryBtn")) $("cloudRetryBtn").onclick = () => {
+  if (cloudState.syncing || cloudState.mode === "connecting") return;
+  if (cloudHasFreshAuth()) { cloudState.error = ""; cloudState.errorLoud = false; cloudSyncNow({ loud: true }); }
+  else cloudLogin();
+};
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && cloudState.mode === "on" && !cloudState.syncing && Date.now() - cloudState.lastSync > 30000) cloudSyncNow({ quiet: true });
+  if (document.visibilityState !== "visible" || cloudState.syncing) return;
+  if (cloudExpireIfStale()) return; // 만료된 순간부터는 버튼을 누르기 전까지 조용히 기기에만 저장
+  if (cloudState.mode === "on" && Date.now() - cloudState.lastSync > 30000) cloudSyncNow({ quiet: true });
 });
 renderDiary();
 loadDiaryNotes();
